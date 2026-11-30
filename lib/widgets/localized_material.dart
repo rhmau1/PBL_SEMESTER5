@@ -120,7 +120,13 @@ String _translateDynamicText(String text) {
     return 'Unable to open image: ${text.substring('Tidak dapat membuka gambar: '.length)}';
   }
   if (text.startsWith('Gagal memproses: ')) {
-    return 'Processing failed: ${text.substring('Gagal memproses: '.length)}';
+    final reason = text.substring('Gagal memproses: '.length);
+    return 'Processing failed: ${_englishTranslations[reason] ?? reason}';
+  }
+  final processingImage = RegExp(r'^Memproses gambar (\d+)\.\.\.$')
+      .firstMatch(text);
+  if (processingImage != null) {
+    return 'Processing image ${processingImage[1]}...';
   }
   if (text.startsWith('Huruf ')) {
     return text.replaceFirst('Huruf ', 'Letter ');
@@ -136,6 +142,8 @@ const _englishTranslations = <String, String>{
       '24 static letters • On-device detection',
   'Ambil foto': 'Take photo',
   'Ambil ulang': 'Retake',
+  'Ambil ulang foto dengan seluruh jari terlihat, lalu pilih foto barunya.':
+      'Retake the photo with all fingers visible, then select the new photo.',
   'Ambil ulang dengan tangan lebih jelas dan pencahayaan cukup.':
       'Retake with your hand clearer and with enough lighting.',
   'Area Tangan Terlihat Jelas & Tidak Terpotong':
@@ -185,6 +193,7 @@ const _englishTranslations = <String, String>{
   'CARI TANGAN': 'SEARCHING FOR HAND',
   'Catatan gestur dinamis': 'Dynamic gesture notes',
   'Ganti bahasa': 'Change language',
+  'Ganti foto': 'Replace photo',
   'Coba lagi': 'Try again',
   'Deteksi dengan Video (Kamera Real-Time)':
       'Video Detection (Real-Time Camera)',
@@ -226,6 +235,7 @@ const _englishTranslations = <String, String>{
   'Diraih · Baru': 'Earned · New',
   'Diraih hari ini': 'Earned today',
   'File rekaman': 'Recording file',
+  'File gambar tidak ditemukan.': 'Image file not found.',
   'Fitur deteksi, 24 huruf, dan tips akurasi':
       'Detection features, 24 letters, and accuracy tips',
   'Foto': 'Photo',
@@ -247,6 +257,7 @@ const _englishTranslations = <String, String>{
   'Hasil yang disimpan akan muncul di sini.': 'Saved results will appear here.',
   'JPG, PNG, dan format gambar yang didukung':
       'JPG, PNG, and other supported image formats',
+  'Jauhkan tangan dari wajah dan badan. Tampilkan semua jari dengan cahaya merata.': 'Keep your hand away from your face and body. Show all fingers in even lighting.',
   'Kamera belum siap.': 'Camera is not ready.',
   'Kamera dinonaktifkan untuk pengujian.': 'Camera is disabled for testing.',
   'Kamus': 'Dictionary',
@@ -276,6 +287,7 @@ const _englishTranslations = <String, String>{
   'Mau mulai dari mana?': 'Where would you like to start?',
   'Memeriksa saran kata via AI...': 'Checking word suggestions with AI...',
   'Memproses gambar...': 'Processing image...',
+  'Memproses foto...': 'Processing photo...',
   'Memproses...': 'Processing...',
   'Mengambil foto...': 'Taking photo...',
   'Menyiapkan deteksi...': 'Preparing detection...',
@@ -315,6 +327,9 @@ const _englishTranslations = <String, String>{
   'Posisikan tangan di sini': 'Position your hand here',
   'Prediksi crop berbeda': 'Crops predict differently',
   'Prediksi crop sepakat': 'Crops agree on the prediction',
+  'Prediksi belum cukup kuat': 'Prediction confidence is too low',
+  'Tangan tidak terdeteksi. Gunakan foto dengan seluruh jari terlihat.':
+      'No hand detected. Use a photo with all fingers visible.',
   'Progres Belajar': 'Learning Progress',
   'Progres Belajar & Lencana': 'Learning Progress & Badges',
   'PROGRES LATIHAN': 'PRACTICE PROGRESS',
