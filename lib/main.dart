@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/history_item.dart';
 import 'pages/detection_page.dart';
@@ -11,6 +12,7 @@ import 'providers/history_provider.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 import 'widgets/app_bottom_nav.dart';
+import 'widgets/localized_material.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,18 +20,58 @@ Future<void> main() async {
   runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends StatelessWidget {
+const languagePreferenceKey = 'app_language';
+
+class MyApp extends StatefulWidget {
   const MyApp({super.key, this.cameraEnabled = true});
 
   final bool cameraEnabled;
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  String _languageCode = 'id';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLanguage();
+  }
+
+  Future<void> _loadLanguage() async {
+    final preferences = await SharedPreferences.getInstance();
+    final languageCode = preferences.getString(languagePreferenceKey);
+    if (!mounted || (languageCode != 'id' && languageCode != 'en')) return;
+    setState(() => _languageCode = languageCode!);
+  }
+
+  Future<void> _setLanguage(String languageCode) async {
+    if (languageCode == _languageCode) return;
+    setState(() => _languageCode = languageCode);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(languagePreferenceKey, languageCode);
+  }
+
+  @override
   Widget build(BuildContext context) {
     const blue = Color(0xFF2864F0);
-    final home = HomeShell(cameraEnabled: cameraEnabled);
+    final home = HomeShell(
+      cameraEnabled: widget.cameraEnabled,
+      languageCode: _languageCode,
+      onLanguageChanged: _setLanguage,
+    );
     return MaterialApp(
       title: 'LatihIsyarat',
       debugShowCheckedModeBanner: false,
+      locale: Locale(_languageCode),
+      supportedLocales: const [Locale('id'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => AppLanguageScope(
+        languageCode: _languageCode,
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: blue),
         scaffoldBackgroundColor: const Color(0xFFF5F5F5),
@@ -65,9 +107,16 @@ class MyApp extends StatelessWidget {
 }
 
 class HomeShell extends ConsumerStatefulWidget {
-  const HomeShell({super.key, required this.cameraEnabled});
+  const HomeShell({
+    super.key,
+    required this.cameraEnabled,
+    required this.languageCode,
+    required this.onLanguageChanged,
+  });
 
   final bool cameraEnabled;
+  final String languageCode;
+  final ValueChanged<String> onLanguageChanged;
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -98,7 +147,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final page = switch (_selectedIndex) {
-      0 => HomePage(onNavigate: _navigate, onUploadTap: _openUpload),
+      0 => HomePage(
+        onNavigate: _navigate,
+        onUploadTap: _openUpload,
+        languageCode: widget.languageCode,
+        onLanguageChanged: widget.onLanguageChanged,
+      ),
       1 => DetectionPage(
         cameraEnabled: widget.cameraEnabled,
         initialTab: _detectionInitialTab,
