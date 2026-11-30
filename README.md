@@ -1,166 +1,133 @@
-# LatihIsyarat: Smart Sign Language Learning & Recognition
+# LatihIsyarat
 
-Aplikasi mobile cerdas berbasis Flutter untuk pembelajaran dan pengenalan alfabet bahasa isyarat statis (24 kelas: A–Y, tanpa J dan Z) secara *real-time* langsung di perangkat (*on-device*). Sistem memadukan model Machine Learning **Hybrid RBF SVM (HOG + LBP + Hu Moments + Kontur + MediaPipe Hand Landmarks)**, pengolahan citra komputer adaptif, dan asistensi **Generative AI (Gemini 3.5 Flash Lite)** untuk koreksi otomatis (*autocorrect*) serta pemisahan spasi kalimat.
+LatihIsyarat adalah aplikasi Flutter untuk belajar dan mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z. MediaPipe mencari tangan, lalu Hybrid RBF SVM mengklasifikasikan huruf dari 1.867 fitur. Deteksi ini berjalan di perangkat Android. Layanan Gemini memberikan saran kata dan spasi pada hasil latihan bebas ketika internet dan API key tersedia.
 
-Proyek ini dikembangkan sebagai luaran Project-Based Learning (PBL) Semester 5 yang mengintegrasikan 4 mata kuliah inti program studi Teknik Informatika.
+Dokumentasi ini mengikuti kode yang diperiksa pada 30 November 2026.
 
----
+## Tim pengembang
 
-## Anggota Tim Pengembang
+| Nama | NIM | GitHub |
+| --- | --- | --- |
+| Fijriati Rahmatur Rizqi | 244107020069 | [rhmau1](https://github.com/rhmau1) |
+| Mohammad Ariq Baihaqi | 244107020161 | [Ariqq16](https://github.com/Ariqq16) |
+| Raymon Devtant | 2441020009 | [CresentCrysy](https://github.com/CresentCrysy) |
+| Sahrul Ramadhani | 244107020058 | [SahrulRamadhani29](https://github.com/SahrulRamadhani29) |
+| Silva Tria Alfares | 254107023001 | [silvatria](https://github.com/silvatria) |
 
-| No | Nama Lengkap | NIM | Username GitHub |
-| :---: | :--- | :---: | :--- |
-| 1 | Fijriati Rahmatur Rizqi | 244107020069 | [@rhmau1](https://github.com/rhmau1) |
-| 2 | Mohammad Ariq Baihaqi | 244107020161 | [@Ariqq16](https://github.com/Ariqq16) |
-| 3 | Raymon Devtant | 2441020009 | [@CresentCrysy](https://github.com/CresentCrysy) |
-| 4 | Sahrul Ramadhani | 244107020058 | [@SahrulRamadhani29](https://github.com/SahrulRamadhani29) |
-| 5 | Silva Tria Alfares | 254107023001 | [@silvatria](https://github.com/silvatria) |
+## Fitur aplikasi
 
----
+- Video untuk latihan bebas dan pengujian target huruf, dengan stabilisasi hasil melalui `StableSign`.
+- Foto kamera dan Upload satu atau banyak gambar dari galeri. Pada Upload, foto yang ragu atau gagal diproses bisa diganti satu per satu.
+- Kamus dan petunjuk pose huruf. Model klasifikasi aktif mencakup 24 huruf statis. J dan Z membutuhkan gerakan dan belum menjadi kelas model ini.
+- Riwayat deteksi lokal memakai SQLite, termasuk media foto atau video yang disimpan oleh alur aplikasi.
+- Progres belajar, XP, streak, dan lima lencana: Terus Belajar, Bagus, Luar Biasa, Sempurna, dan Mustahil.
+- Onboarding empat langkah, pilihan bahasa Indonesia/Inggris, dan tampilan tema terang yang ditetapkan melalui `ThemeMode.light`.
+- Saran kata Gemini pada akhir latihan bebas dengan minimal dua huruf. Pengguna dapat memilih saran di sheet hasil. Riwayat tetap menyimpan rangkaian deteksi asli.
 
-## Integrasi 4 Mata Kuliah
-
-Aplikasi ini dibangun dengan mengimplementasikan capaian pembelajaran dari empat bidang kompetensi utama:
-
-```
-                                  +---------------------------------------+
-                                  |             LatihIsyarat              |
-                                  +---------------------------------------+
-                                                      |
-         +--------------------+-----------------------+-----------------------+--------------------+
-         |                    |                                               |                    |
-         v                    v                                               v                    v
-+-----------------+  +------------------+                           +-----------------+  +-----------------+
-| 1. Pemrograman  |  | 2. Pembelajaran  |                           | 3. Pengolahan   |  | 4. Penjaminan   |
-|     Bergerak    |  |      Mesin       |                           |  Citra & Visi   |  |  Mutu Perangkat |
-|     (Mobile)    |  |       (ML)       |                           | Komputer (PCVK) |  |   Lunak (PMPL)  |
-+-----------------+  +------------------+                           +-----------------+  +-----------------+
-| - Clean Arch    |  | - Hybrid RBF SVM |                           | - Preprocessing |  | - Unit & Widget |
-| - Riverpod      |  | - One-vs-One     |                           |   Bilinear/Otsu |   |   Testing (Dart)|
-| - SQLite DB     |  | - Dart Isolate   |                           | - HOG (1764)    |  | - Espresso Test |
-| - Native Camera |  | - LLM Gemini 3.5 |                           | - LBP & Hu (51) |  | - E2E Physical  |
-| - Gamification  |  |   Autocorrect    |                           | - MediaPipe 21  |  | - GitHub Action |
-+-----------------+  +------------------+                           +-----------------+  +-----------------+
-```
-
-### 1. Pemrograman Bergerak (Mobile Programming)
-* **Arsitektur Aplikasi Bersih & Modular**: Dibangun menggunakan framework Flutter dengan pemisahan tanggung jawab yang jelas antara lapisan tampilan (`pages/`, `screens/`), logika bisnis (`services/`), penyimpanan (`models/`, `database_helper.dart`), dan komponen antarmuka reusable (`widgets/`).
-* **State Management Reaktif**: Menggunakan **Flutter Riverpod** (`flutter_riverpod`) untuk mengelola state riwayat deteksi (`historyProvider`) dan progres gamifikasi secara terpusat tanpa *boilerplate* berlebih.
-* **Penyimpanan Lokal (Persistence)**: Menggunakan **SQLite** (`sqflite`) untuk menyimpan seluruh riwayat deteksi latihan (gestur, tingkat keyakinan, waktu, tanggal, media gambar, dan rekaman video) dengan skema database yang mendukung migrasi versi.
-* **Native CameraX Preview Bridge**: Mengatasi masalah umum preview kamera terdistorsi atau terpotong pada Android dengan mengimplementasikan jembatan native [`LatihIsyaratPreviewBridge.java`](android/app/src/main/java/io/flutter/plugins/camerax/LatihIsyaratPreviewBridge.java) dan [`LatihIsyaratPreviewGeometry.java`](android/app/src/main/java/androidx/camera/core/LatihIsyaratPreviewGeometry.java). Jembatan ini membaca transformasi geometri CameraX agar preview di Flutter tampil *upright full-bleed* 100% presisi.
-* **Pengalaman Pengguna (UX/UI) Modern**:
-  * Tampilan Onboarding 4 langkah interaktif untuk pengguna baru.
-  * Dukungan tema terang dan gelap (*Dark/Light Mode*) yang konsisten.
-  * Sistem Gamifikasi: Perhitungan akumulasi poin XP, pelacak streak latihan harian, dan 5 tingkatan lencana (*badges*): *Keep Learning, Good, Excellent, Perfect,* hingga *Impossible*.
-  * Pilihan bahasa Indonesia/Inggris melalui toggle di halaman Beranda, tersimpan untuk sesi berikutnya.
-  * Tiga Mode Akses Deteksi Fleksibel: Mode **Video** (live stream kontinu), Mode **Foto** (jepret instan), dan Mode **Upload** (pilihan satu atau banyak gambar dari galeri).
-
-### 2. Pembelajaran Mesin (Machine Learning)
-* **Model Klasifikasi On-Device**: Menggunakan algoritma **Support Vector Machine (SVM)** dengan **Kernel Radial Basis Function (RBF)** multi-kelas (*One-vs-One decision function*) yang mendukung 24 alfabet isyarat statis.
-* **Optimasi Hyperparameter**: Model dilatih melalui *GridSearchCV* menggunakan hyperparameter optimal ($C = 100$ dan $\gamma = \text{scale}$) serta normalisasi fitur menggunakan *StandardScaler*.
-* **Eksekusi Asinkron via Dart Isolate**: Mengingat komputasi kernel RBF pada ruang fitur 1867-dimensi cukup intensif, model biner terkompresi (`assets/models/svm_hog.bin.gz`) dimuat dan dieksekusi di dalam thread background terisolasi (`Isolate.spawn`) di [`svm_hog_classifier.dart`](lib/services/svm_hog_classifier.dart). Hal ini menjamin antarmuka pengguna tetap berjalan mulus pada 60 FPS tanpa terjadi *frame drop* (*jank*).
-* **Asistensi Generative AI (LLM Autocorrect & Word Segmenter)**:
-  * Mengintegrasikan API **Google Gemini 3.5 Flash Lite** (`gemini-3.5-flash-lite`) pada [`llm_autocorrect_service.dart`](lib/services/llm_autocorrect_service.dart) dengan latency rendah (timeout 4 detik).
-  * Dilengkapi *System Prompt Guardrails* dan **Sign Language Confusion Map** (pemetaan kemiripan bentuk isyarat: `M <-> N <-> E <-> S <-> A <-> T`, `U <-> V <-> R <-> K`, `B <-> W <-> F`, `C <-> O`, dll.).
-  * LLM bertugas memecah aliran huruf tanpa spasi hasil deteksi kontinu video (contoh: `"SAYAMAKANBAYAE"`) menjadi kata-kata bermakna sesuai KBBI dengan pemisahan spasi yang tepat (`"SAYA MAKAN BAYAM"`).
-
-### 3. Pengolahan Citra dan Visi Komputer (PCVK)
-* **Pipeline Preprocessing Citra Adaptif**:
-  * **Koreksi Rotasi & Ekstraksi Luma**: Penanganan orientasi EXIF pada gambar file dan ekstraksi bidang Y (luminansi) pada buffer kamera real-time.
-  * **Bilinear Lighting Flattening**: Algoritma perataan pencahayaan adaptif untuk mengatasi bayangan keras atau pencahayaan ruangan yang tidak merata sebelum segmentasi.
-  * **Otsu Adaptive Thresholding & Operasi Morfologi**: Penerapan *morphological opening* dan *closing* (kombinasi erosi dan dilatasi) untuk membersihkan noise latar belakang dan menutup lubang pada masker tangan.
-  * **Connected-Component Labeling**: Pelacakan kontur terbesar untuk menentukan *bounding box* tangan secara akurat dan membuang artefak latar belakang yang tidak relevan.
-* **Ekstraksi Fitur Multimodal Hybrid (Total 1867 Dimensi)**:
-  1. **HOG (Histogram of Oriented Gradients)**: 1764 fitur (jendela 64×64, 9 bin orientasi, ukuran sel 8×8, blok 2×2, normalisasi L2-Hys) untuk menangkap tepi dan gradien bentuk tangan.
-  2. **LBP (Local Binary Patterns)**: 40 fitur pola biner seragam (*uniform LBP 2×2*) untuk merepresentasikan tekstur permukaan kulit dan lipatan jari.
-  3. **Hu Moments**: 7 invariant moments yang tahan terhadap perubahan skala, translasi, dan rotasi bentuk siluet tangan.
-  4. **Contour Geometry Descriptors**: 4 rasio geometris kontur (luas area, keliling, *aspect ratio*, dan *solidity*).
-  5. **MediaPipe Hand Landmarks**: 52 fitur spasial yang diekstraksi dari 21 titik koordinat persendian tangan (jarak antarsendi yang dinormalisasi dan sudut jari).
-* **Dual Landmark Detection System**:
-  * **Mode Video Real-Time**: Integrasi plugin `hand_landmarker` untuk streaming landmark per-frame yang distabilkan dengan filter temporal [`StableSign`](lib/services/stable_sign.dart) (konsensus 3 dari 4 frame berurutan).
-  * **Mode Foto & Upload**: Integrasi MediaPipe Tasks Vision native Android via [`StillImageHandLandmarker.kt`](android/app/src/main/kotlin/com/example/sign_language/StillImageHandLandmarker.kt) dengan verifikasi konsensus *dual-crop* (*tight* vs *wide*).
-
-### 4. Penjaminan Mutu Perangkat Lunak (PMPL)
-* **Piramida Pengujian Komprehensif**:
-  * **Unit Testing**: Memvalidasi integritas matematika model SVM (`test/svm_hog_model_test.dart`), parsing input dan normalisasi citra (`test/svm_hog_input_test.dart`), algoritma penstabil deteksi (`test/stable_sign_test.dart`), logika gamifikasi dan perhitungan streak (`test/gamification_test.dart`), serta operasi CRUD database SQLite (`test/history_provider_test.dart`).
-  * **Widget Testing**: Pengujian interaksi komponen antarmuka pengguna pada seluruh layar utama (`test/camera_modes_test.dart`, `test/upload_screen_test.dart`, `test/onboarding_screen_test.dart`, `test/guide_page_test.dart`, `test/history_page_test.dart`, dan layout preview kamera).
-  * **Native Android Espresso Testing**: Pengujian lapisan native Android Activity lifecycle dan interaksi surface Flutter engine (`android/app/src/androidTest/.../MainActivityEspressoTest.kt`).
-  * **End-to-End Physical Device Integration Testing**: Pengujian otomatis alur perjalanan pengguna secara menyeluruh pada perangkat fisik nyata Android menggunakan Flutter `integration_test` ([`integration_test/ui_journey_physical_test.dart`](integration_test/ui_journey_physical_test.dart)) yang mencakup 10 skenario alur tanpa henti:
-    `Splash` -> `Onboarding (4 langkah)` -> `Home` -> `Deteksi Video` -> `Deteksi Foto` -> `Deteksi Upload` -> `Kamus Isyarat` -> `Riwayat` -> `Progres Belajar & Badges` -> `Panduan Penggunaan`.
-* **Continuous Integration (CI)**: Pipeline otomatisasi pengujian menggunakan GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) yang secara ketat menjalankan `flutter pub get`, `flutter analyze` (pemeriksaan linting kode), dan `flutter test` pada setiap aktivitas *push* dan *pull request*.
-
----
-
-## Struktur Direktori Proyek
+## Alur pengenalan huruf
 
 ```text
-.
-├── android/                  # Konfigurasi native Android, Gradle, CameraX Bridge & MediaPipe Native
-├── assets/
-│   ├── badges/               # Aset SVG untuk lencana gamifikasi
-│   ├── logo/                 # Maskot dan logo aplikasi
-│   ├── models/               # Model biner terkompresi svm_hog.bin.gz (Hybrid 1867-dim)
-│   └── signs/                # Gambar referensi visual 24 alfabet isyarat
-├── docs/                     # Dokumentasi teknis, arsitektur, dan laporan eksperimen
-├── integration_test/         # Pengujian integrasi E2E pada perangkat fisik nyata
-├── lib/
-│   ├── models/               # Data model (HistoryItem, BadgeItem, GamificationProgress, dll.)
-│   ├── pages/                # Halaman utama (HomePage, DetectionPage, DictionaryPage, HistoryPage)
-│   ├── providers/            # State management Riverpod (HistoryProvider, GamificationProvider)
-│   ├── screens/              # Layar tampilan spesifik (CameraScreen, UploadScreen, Splash, Onboarding)
-│   ├── services/             # Backend logic (SvmHogClassifier, LlmAutocorrectService, DatabaseHelper)
-│   ├── widgets/              # Komponen widget modular & reusable
-│   └── main.dart             # Titik masuk utama aplikasi (Entrypoint)
-├── test/                     # Kumpulan Unit Test dan Widget Test
-├── tooling/                  # Skrip bantu konversi model dan pengujian kualitas citra
-├── training/                 # Notebook Google Colab training model Hybrid SVM 1867-dim
-├── pubspec.yaml              # Konfigurasi dependensi dan aset Flutter
-└── README.md                 # Dokumentasi utama proyek
+Foto kamera atau galeri
+    -> decode dan koreksi orientasi EXIF
+    -> MediaPipe menemukan 21 landmark tangan pada gambar berwarna
+    -> dua crop persegi berdasarkan landmark
+    -> grayscale, resize 28x28 lalu 64x64
+    -> HOG + LBP + Hu Moments + geometri kontur + fitur landmark
+    -> penyesuaian fitur dari mean/scale model
+    -> RBF SVM, pemeriksaan hasil crop
+    -> huruf diterima atau hasil belum yakin
 ```
 
----
+Video memakai Y-plane dari frame kamera dan landmark terbaru. Pengajuan inferensi berjarak minimal 250 ms dan menunggu inferensi sebelumnya selesai. `StableSign` memancarkan huruf ketika minimal tiga dari empat hasil analisis terakhir sepakat.
 
-## Kebutuhan Sistem & Spesifikasi Lingkungan
+| Fitur | Jumlah angka | Isi |
+| --- | ---: | --- |
+| HOG | 1.764 | Orientasi gradien pada gambar 64x64, sel 8x8, blok 2x2, 9 bin, L2-Hys. |
+| Uniform LBP | 40 | Histogram tekstur 10 bin pada empat wilayah gambar. |
+| Hu Moments | 7 | Momen bentuk dari mask biner. |
+| Geometri kontur | 4 | Aspect ratio, solidity, extent, circularity. |
+| Landmark | 52 | 42 koordinat X/Y ternormalisasi dan 10 jarak antartitik. |
+| Total | 1.867 | Vektor masukan klasifikasi Hybrid. |
 
-Untuk menjalankan dan membangun aplikasi dengan konsisten:
+HOG dan LBP dihitung dari grayscale. Mask Otsu digunakan untuk Hu Moments dan geometri kontur. Lighting flattening, morfologi, dan connected components tersedia pada helper segmentasi, tetapi bukan rangkaian wajib Foto/Upload yang berhasil menggunakan landmark.
 
-| Komponen | Spesifikasi Rekomendasi |
-| :--- | :--- |
-| **Flutter SDK** | 3.47.5 stable (Dart 3.13.4+) |
-| **Java Development Kit (JDK)** | JDK 17 LTS |
-| **Android SDK** | Platform API 36, Build Tools 36.0.0 |
-| **Android NDK** | 28.2.13676358 |
-| **Gradle** | 9.3.1 (Android Gradle Plugin 9.1.0, Kotlin 2.4.0) |
-| **Target Perangkat Fisik** | Android 7.0 (API 24) ke atas |
+Foto kamera memeriksa kesepakatan label dua crop. Upload juga memeriksa margin skor minimal 0,5 dan mencoba contrast stretching bila crop awal berbeda. Margin skor SVM ini berbeda dari batas confidence umum 50%. Hasil Hybrid saat ini memakai `agreement` dan tidak menyediakan probabilitas confidence.
 
----
+Implementasi lengkap, termasuk ROI, resize, normalisasi landmark, keputusan hasil, dan riwayat, dijelaskan dalam [arsitektur dan alur sistem](docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md).
 
-## Cara Menjalankan Aplikasi
+## Model dan training
 
-1. **Clone Repository**:
-   ```bash
-   git clone https://github.com/rhmau1/PBL_SEMESTER5.git
-   cd PBL_SEMESTER5
-   ```
+Model runtime adalah [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz). Aset berformat SHG1/gzip ini berukuran 34.932.485 byte, menyimpan 5.501 support vectors, dan mendukung 24 kelas. [`SvmHogClassifier`](lib/services/svm_hog_classifier.dart) menjalankan inferensi pada Dart isolate untuk memisahkan pekerjaan model dari isolate UI.
 
-2. **Pasang Dependensi**:
-   ```bash
-   flutter pub get
-   ```
+[`Notebook Hybrid`](training/TRAINING_SVM_HYBRID_1867_COLAB.ipynb) memakai ASL Alphabet, seed 42, horizontal mirror, StandardScaler, dan pencarian dua kandidat RBF SVM dengan C=10 serta C=50. Kandidat dipilih dari macro-F1 validation, kemudian dilatih ulang pada semua fitur yang terkumpul. Fitur landmark diberi bobot 4 kali setelah scaling.
 
-3. **Verifikasi Lingkungan dan Kode**:
-   ```bash
-   flutter analyze
-   flutter test
-   ```
+Notebook yang tercatat tidak menyimpan output training atau manifest yang mengikat ekspornya dengan aset runtime. Nilai C pemenang dan metrik training model aktif belum dibuktikan oleh berkas tersebut. Model biner juga tidak menyimpan C. Sumber gambar Kamus dan sumber training harus dibedakan, lihat [atribusi aset](THIRD_PARTY_ASSETS.md).
 
-4. **Jalankan Aplikasi di Perangkat Android**:
-   Aktifkan *Developer Options* dan *USB Debugging* pada ponsel pintar Android Anda, sambungkan via kabel USB, lalu jalankan perintah berikut (sertakan API Key Gemini untuk mengaktifkan fitur autocorrect AI):
-   ```bash
-   flutter run --dart-define=GEMINI_API_KEY=API_KEY_GEMINI_ANDA
-   ```
+## Saran kata dan spasi
 
-5. **Menjalankan Pengujian Integrasi Fisik**:
-   ```bash
-   flutter test integration_test/ui_journey_physical_test.dart
-   ```
+[`LlmAutocorrectService`](lib/services/llm_autocorrect_service.dart) mengirim rangkaian huruf ke Gemini setelah latihan bebas berakhir. Nama model pada konfigurasi kode adalah `gemini-3.5-flash-lite`. Prompt meminta pemisahan kata dan koreksi terbatas menggunakan confusion map. Layanan menampilkan maksimal tiga saran untuk dipilih pengguna.
+
+Pemanggilan API memerlukan internet dan `GEMINI_API_KEY` saat build. Tanpa key atau saat layanan gagal, hasil deteksi asli tetap tersedia. Batas empat detik diterapkan pada beberapa tahap koneksi/permintaan secara terpisah, bukan jaminan durasi total respons. Penggunaan nama model di konfigurasi juga bukan bukti bahwa API telah berhasil diuji.
+
+## Hasil uji foto di Vivo
+
+Uji melalui Upload pada Vivo 1918, tanggal 30 November 2026:
+
+| Set | Total foto | Benar | Salah | Belum yakin | Tangan tidak terdeteksi | Benar dari seluruh foto |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Foto pribadi | 73 | 41 | 25 | 7 | 0 | 56,16% |
+| Foto Drive | 24 | 11 | 5 | 1 | 7 | 45,83% |
+
+Kedua set pernah digunakan untuk evaluasi dan perbaikan. Nilai ini mengukur hasil pada foto yang sama, bukan akurasi pada test baru yang independen. [Laporan hasil per foto](docs/HASIL_UJI_VIVO_20261130.md) memuat pembanding, sumber bukti, dan batas hasilnya.
+
+## Menjalankan aplikasi
+
+Jalankan perintah dari root repo yang berisi `pubspec.yaml`:
+
+```bash
+git clone https://github.com/rhmau1/PBL_SEMESTER5.git
+cd PBL_SEMESTER5
+flutter pub get
+flutter devices
+flutter run -d ID_DEVICE
+```
+
+Ganti `ID_DEVICE` dengan ID perangkat Android. Untuk mengaktifkan saran Gemini:
+
+```bash
+flutter run -d ID_DEVICE --dart-define=GEMINI_API_KEY=ISI_KEY_ANDA
+```
+
+CI menetapkan Flutter 3.47.5. Konfigurasi proyek menggunakan Gradle 9.3.1, deklarasi AGP 9.1.0, target kompilasi Java/Kotlin 17, dan Android minimum API 24. SDK/NDK mengikuti versi Flutter yang digunakan. Versi package yang terpasang dicatat pada `pubspec.lock`.
+
+[Panduan kebutuhan sistem](REQUIREMENTS.md) menjelaskan setup JDK, versi dependensi, build APK dengan atau tanpa Gemini, serta penanganan masalah umum.
+
+## Pengujian dan cakupan PBL
+
+| Bidang | Implementasi dalam proyek |
+| --- | --- |
+| Pemrograman bergerak | Flutter, Riverpod, SQLite, plugin kamera, bridge preview CameraX, dan gamifikasi. |
+| Pembelajaran mesin | Hybrid RBF SVM, StandardScaler, notebook perbandingan metode, serta inferensi Dart. |
+| Pengolahan citra dan visi komputer | Orientasi gambar, grayscale, ROI MediaPipe, crop, resize, dan ekstraksi fitur. |
+| Penjaminan mutu perangkat lunak | Unit/widget test, pengujian native Espresso, integration test, dan GitHub Actions. |
+
+CI menjalankan `flutter pub get`, `flutter analyze`, dan `flutter test`. [Integration test perangkat fisik](integration_test/ui_journey_physical_test.dart) berisi enam `testWidgets` yang mencakup onboarding, navigasi deteksi, kamus, riwayat, progres, dan mode latihan. Keberadaan suite ini tidak menyatakan semua pemeriksaan sedang lulus atau seluruh jalur inferensi sudah diuji pada perangkat.
+
+## Struktur repo
+
+```text
+android/           Native Android, Gradle, bridge CameraX, dan MediaPipe IMAGE
+assets/            Model SVM, gambar panduan, lencana, dan maskot
+docs/              Arsitektur teknis dan laporan uji Vivo
+integration_test/  Skenario UI pada perangkat fisik
+lib/models/        Model data hasil, riwayat, dan gamifikasi
+lib/pages/         Halaman utama aplikasi
+lib/providers/     State riwayat dan progres
+lib/screens/       Deteksi, Upload, splash, dan onboarding
+lib/services/      Inferensi, deteksi tangan, database, serta layanan Gemini
+lib/widgets/       Komponen UI dan lokalisasi
+test/              Unit test dan widget test
+training/          Notebook training/perbandingan model anggota tim
+pubspec.yaml       Batas dependensi dan deklarasi aset
+pubspec.lock       Versi dependensi hasil resolusi
+```
