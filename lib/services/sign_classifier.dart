@@ -26,23 +26,30 @@ class SignClassifier {
   Future<SignPrediction> classifyFile(
     String path, {
     SignModel model = SignModel.svmHog,
+  }) => _classifyStillImage(path, refineUpload: false);
+
+  Future<SignPrediction> _classifyStillImage(
+    String path, {
+    required bool refineUpload,
   }) async {
-    try {
-      final image = await _stillDetector.loadImage(path);
-      final landmarks = await _stillDetector.detect(image);
-      final pts = landmarks
-          .map((p) => (x: p.dx, y: p.dy))
-          .toList(growable: false);
-      return _adapt(await _backend.classifyFileWithLandmarks(path, pts));
-    } on HandImageException {
-      return _adapt(await _backend.classifyFile(path));
-    }
+    final image = await _stillDetector.loadImage(path);
+    final landmarks = await _stillDetector.detect(image);
+    final points = landmarks
+        .map((p) => (x: p.dx, y: p.dy))
+        .toList(growable: false);
+    return _adapt(
+      await _backend.classifyFileWithLandmarks(
+        path,
+        points,
+        refineUpload: refineUpload,
+      ),
+    );
   }
 
   Future<SignPrediction> classifyUploadFile(
     String path, {
     SignModel model = SignModel.svmHog,
-  }) => classifyFile(path, model: model);
+  }) => _classifyStillImage(path, refineUpload: true);
 
   Future<SignPrediction?> classifyLumaWithLandmarks({
     required Uint8List bytes,

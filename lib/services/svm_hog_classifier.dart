@@ -74,13 +74,14 @@ class SvmHogClassifier {
   /// Hybrid 1867-dim classification on a photo file using MediaPipe 21 landmarks.
   Future<SvmHogPrediction> classifyFileWithLandmarks(
     String path,
-    List<({double x, double y})> landmarks,
-  ) async {
+    List<({double x, double y})> landmarks, {
+    bool refineUpload = false,
+  }) async {
     if (!await File(path).exists()) {
       throw const FormatException('File gambar tidak ditemukan.');
     }
     final coords = landmarks.map((p) => (p.x, p.y)).toList(growable: false);
-    final prediction = await _classify((path, coords));
+    final prediction = await _classify((path, coords, refineUpload));
     if (prediction == null) {
       throw const FormatException('Area tangan gagal diproses.');
     }
@@ -258,8 +259,8 @@ class SvmHogClassifier {
       try {
         // -1. Hybrid 1867-dim (HOG + LBP + Hu + Contour + MediaPipe Landmarks)
 
-        if (input is (String, List<(double, double)>)) {
-          final (path, coords) = input;
+        if (input is (String, List<(double, double)>, bool)) {
+          final (path, coords, refineUpload) = input;
           final pts = coords.map((e) => (x: e.$1, y: e.$2)).toList(growable: false);
           if (model.featureCount == SvmHogModel.landmarkFeatureCount) {
             final p = model.predictLandmarks(pts);
@@ -287,7 +288,12 @@ class SvmHogClassifier {
             tightFraming: true,
           );
           final p = model.featureCount == SvmHogModel.hybridFeatureCount
-              ? model.predictCropsWithLandmarks(crops, pts)
+              ? model.predictCropsWithLandmarks(
+                  crops,
+                  pts,
+                  imageAspectRatio: image.width / image.height,
+                  refineUpload: refineUpload,
+                )
               : model.predictCrops(crops);
           reply.send(SvmHogPrediction(label: p.label, scores: p.scores, accepted: p.accepted));
           return;

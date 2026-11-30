@@ -68,7 +68,13 @@ class StillImageHandDetector {
 }
 
 img.Image _decodeStillImage(String path) {
-  final image = SvmHogInput.decode(File(path).readAsBytesSync());
+  final Uint8List bytes;
+  try {
+    bytes = File(path).readAsBytesSync();
+  } on PathNotFoundException {
+    throw const HandImageException('File gambar tidak ditemukan.');
+  }
+  final image = SvmHogInput.decode(bytes);
   if (image == null) {
     throw const HandImageException('Format gambar tidak dapat dibaca.');
   }
