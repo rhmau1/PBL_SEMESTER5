@@ -11,7 +11,9 @@ class SignPrediction {
   final List<double> scores;
   final bool? agreement;
 
-  bool get accepted => agreement ?? (confidence ?? 0) >= 0.60;
+  static const minimumConfidence = 0.50;
+
+  bool get accepted => agreement ?? (confidence ?? 0) >= minimumConfidence;
 
   String get confidenceText =>
       confidence == null ? '—' : '${(confidence! * 100).toStringAsFixed(1)}%';
