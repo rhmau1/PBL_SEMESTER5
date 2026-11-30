@@ -11,7 +11,9 @@ import '../widgets/camera_overlay_widgets.dart';
 import '../models/history_item.dart';
 import '../models/sign_prediction.dart';
 import '../services/camera_preview_size.dart';
+import '../services/jz_recognition_service.dart';
 import '../services/sign_classifier.dart';
+import '../services/static_camera_pipeline.dart';
 import '../services/stable_sign.dart';
 import '../widgets/full_bleed_camera_preview.dart';
 import '../services/llm_autocorrect_service.dart';
@@ -30,6 +32,8 @@ class CameraScreen extends StatefulWidget {
     this.topOverlayHeight = 0,
     this.selectedModel = SignModel.svmHog,
     this.onModelChanged,
+    this.jzServiceFactory,
+    this.staticPipelineFactory,
   });
 
   final bool cameraEnabled;
@@ -39,6 +43,8 @@ class CameraScreen extends StatefulWidget {
   final double topOverlayHeight;
   final SignModel selectedModel;
   final ValueChanged<SignModel>? onModelChanged;
+  final JzRecognitionService Function()? jzServiceFactory;
+  final StaticCameraPipeline Function()? staticPipelineFactory;
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -987,6 +993,10 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     if (widget.photoMode) return _buildPhotoScreen();
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cameraSurface = isDarkMode
+        ? const Color(0xFF090D16)
+        : const Color(0xFFF4F7FC);
     final isTargetMode = _selectedTarget.isNotEmpty;
     final eventCount = _selectedTarget.isEmpty
         ? _sessionLetters.length
@@ -1000,7 +1010,7 @@ class _CameraScreenState extends State<CameraScreen>
     final showSetupControls = !_isSessionActive && !isTargetMode;
     return ColoredBox(
       key: const PageStorageKey('camera'),
-      color: const Color(0xFFF4F7FC),
+      color: cameraSurface,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1039,9 +1049,15 @@ class _CameraScreenState extends State<CameraScreen>
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: isDarkMode
+                          ? Colors.black
+                          : Colors.white.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E9F3)),
+                      border: Border.all(
+                        color: isDarkMode
+                            ? Theme.of(context).colorScheme.outlineVariant
+                            : const Color(0xFFE2E9F3),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1414,9 +1430,10 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _buildModeSelector() {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: isDarkMode ? Colors.black : colors.surface,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: colors.outlineVariant),
         boxShadow: [

@@ -283,6 +283,20 @@ void main() {
       find.byKey(const PageStorageKey('camera')),
     );
     expect(cameraSurface.color, const Color(0xFF090D16));
+    final cameraControls = tester.widget<Container>(
+      find.byKey(const ValueKey('camera-controls')),
+    );
+    expect((cameraControls.decoration! as BoxDecoration).color, Colors.black);
+    final cameraSwitchButton = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('camera-switch-button')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(
+      cameraSwitchButton.style!.backgroundColor!.resolve({}),
+      Colors.black,
+    );
     expect(find.text('LatihIsyarat ${SignModel.svmHog.name}'), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -300,6 +314,16 @@ void main() {
       find.byKey(const PageStorageKey('camera')),
     );
     expect(cameraSurface.color, const Color(0xFFF4F7FC));
+    final cameraSwitchButton = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('camera-switch-button')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(
+      cameraSwitchButton.style!.backgroundColor!.resolve({}),
+      Colors.white,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

@@ -79,7 +79,6 @@ class _MyAppState extends State<MyApp> {
       cameraEnabled: widget.cameraEnabled,
       languageCode: _languageCode,
       onLanguageChanged: _setLanguage,
-      isDarkMode: _isDarkMode,
       onThemeChanged: _setDarkMode,
     );
     return MaterialApp(
@@ -132,14 +131,12 @@ class HomeShell extends ConsumerStatefulWidget {
     required this.cameraEnabled,
     required this.languageCode,
     required this.onLanguageChanged,
-    required this.isDarkMode,
     required this.onThemeChanged,
   });
 
   final bool cameraEnabled;
   final String languageCode;
   final ValueChanged<String> onLanguageChanged;
-  final bool isDarkMode;
   final ValueChanged<bool> onThemeChanged;
 
   @override
@@ -176,7 +173,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         onUploadTap: _openUpload,
         languageCode: widget.languageCode,
         onLanguageChanged: widget.onLanguageChanged,
-        isDarkMode: widget.isDarkMode,
         onThemeChanged: widget.onThemeChanged,
       ),
       1 => DetectionPage(

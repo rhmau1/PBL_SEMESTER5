@@ -46,11 +46,14 @@ class StaticImagePredictionPolicy {
         (i) => context.scores[i] * 0.55 + tight.scores[i] * 0.45,
       ),
     );
-    if (context.label == tight.label || blended.confidence <= 0.59) {
+    final confidence = blended.confidence;
+    if (context.label == tight.label ||
+        confidence == null ||
+        confidence <= 0.59) {
       return blended;
     }
     final uniform = 1 / labels.length;
-    final scale = (0.59 - uniform) / (blended.confidence - uniform);
+    final scale = (0.59 - uniform) / (confidence - uniform);
     return fromScores(
       labels,
       blended.scores
@@ -66,13 +69,17 @@ class StaticImagePredictionPolicy {
     SignPrediction crop,
     SignPrediction fullImage,
   ) {
-    if (fullImage.confidence < 0.60 ||
+    final fullConfidence = fullImage.confidence;
+    final cropConfidence = crop.confidence;
+    if (fullConfidence == null ||
+        cropConfidence == null ||
+        fullConfidence < 0.60 ||
         crop.label == fullImage.label ||
-        crop.confidence <= 0.59) {
+        cropConfidence <= 0.59) {
       return crop;
     }
     final uniform = 1 / labels.length;
-    final scale = (0.59 - uniform) / (crop.confidence - uniform);
+    final scale = (0.59 - uniform) / (cropConfidence - uniform);
     return fromScores(
       labels,
       crop.scores.map((score) => uniform + (score - uniform) * scale).toList(),
@@ -89,9 +96,14 @@ class StaticImagePredictionPolicy {
     required SignPrediction context,
     required SignPrediction tight,
   }) {
-    if (primary.confidence >= 0.60) return primary;
+    if ((primary.confidence ?? 0) >= 0.60) return primary;
     final views = [full, context, tight];
-    if (views.any((p) => p.confidence < 0.80 || p.label != full.label)) {
+    if (views.any(
+      (prediction) =>
+          prediction.confidence == null ||
+          prediction.confidence! < 0.80 ||
+          prediction.label != full.label,
+    )) {
       return primary;
     }
     return fromScores(

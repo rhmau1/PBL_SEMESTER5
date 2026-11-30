@@ -50,16 +50,6 @@ class LearningProgressPage extends ConsumerWidget {
     final paleBlue = colors.primaryContainer;
     final border = colors.outlineVariant;
     final progress = ref.watch(gamificationProvider);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(Duration(days: today.weekday - 1));
-    final nextMonday = monday.add(const Duration(days: 7));
-    final practicedWeekdays = progress.practicedDates
-        .map(DateTime.tryParse)
-        .whereType<DateTime>()
-        .where((date) => !date.isBefore(monday) && date.isBefore(nextMonday))
-        .map((date) => date.weekday)
-        .toSet();
     final seenNotifier = ref.watch(seenBadgesProvider.notifier);
     final seenBadges = ref.watch(seenBadgesProvider);
 

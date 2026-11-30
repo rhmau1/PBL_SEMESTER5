@@ -10,7 +10,6 @@ class HomePage extends StatelessWidget {
     required this.onUploadTap,
     required this.languageCode,
     required this.onLanguageChanged,
-    required this.isDarkMode,
     required this.onThemeChanged,
     this.onOpenGuide,
   });
@@ -19,7 +18,6 @@ class HomePage extends StatelessWidget {
   final VoidCallback onUploadTap;
   final String languageCode;
   final ValueChanged<String> onLanguageChanged;
-  final bool isDarkMode;
   final ValueChanged<bool> onThemeChanged;
   final VoidCallback? onOpenGuide;
 
@@ -28,6 +26,7 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ink = colors.onSurface;
     final muted = colors.onSurfaceVariant;
     return Scaffold(
@@ -261,8 +260,8 @@ class _HomeHeader extends StatelessWidget {
                   ),
                   child: Icon(
                     isDarkMode
-                        ? Icons.dark_mode_rounded
-                        : Icons.light_mode_rounded,
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
                     color: colors.onPrimaryContainer,
                     size: 20,
                   ),

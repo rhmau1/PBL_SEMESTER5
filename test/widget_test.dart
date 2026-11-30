@@ -35,8 +35,15 @@ class _ShellHistoryStore implements HistoryStore {
   }
 }
 
-Future<void> _showApp(WidgetTester tester, {_ShellHistoryStore? store}) async {
-  SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+Future<void> _showApp(
+  WidgetTester tester, {
+  _ShellHistoryStore? store,
+  bool isDarkMode = false,
+}) async {
+  SharedPreferences.setMockInitialValues({
+    'onboarding_completed': true,
+    themePreferenceKey: isDarkMode,
+  });
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -111,6 +118,42 @@ void main() {
     expect(_renderedText('Sign Language Guide'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString(languagePreferenceKey), 'en');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sun action switches dark mode to light and persists it', (
+    tester,
+  ) async {
+    await _showApp(tester, isDarkMode: true);
+
+    expect(
+      Theme.of(tester.element(find.byKey(const ValueKey('theme-switch'))))
+          .brightness,
+      Brightness.dark,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('theme-switch')))
+          .tooltip,
+      'Beralih ke tema terang',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('theme-switch')));
+    await tester.pumpAndSettle();
+
+    expect(
+      Theme.of(tester.element(find.byKey(const ValueKey('theme-switch'))))
+          .brightness,
+      Brightness.light,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('theme-switch')))
+          .tooltip,
+      'Beralih ke tema gelap',
+    );
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool(themePreferenceKey), isFalse);
     expect(tester.takeException(), isNull);
   });
 

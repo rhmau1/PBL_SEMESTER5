@@ -1,5 +1,9 @@
 import 'dart:typed_data';
 
+import 'dart:ui';
+
+import 'package:camera/camera.dart';
+
 import '../models/sign_prediction.dart';
 import 'still_image_hand_detector.dart';
 import 'svm_hog_classifier.dart';
@@ -23,20 +27,43 @@ class SignClassifier {
   Future<void> initialize({SignModel model = SignModel.svmHog}) =>
       _backend.initialize();
 
+  bool get isReady => _backend.isReady;
+
+  Future<SignPrediction> classifyCameraFrame(
+    CameraImage cameraImage, {
+    required int rotationDegrees,
+    required bool mirrorHorizontally,
+    required List<Offset> normalizedLandmarks,
+  }) async {
+    final luma = cameraImage.planes.first;
+    final prediction = await _backend.classifyLumaWithLandmarks(
+      bytes: luma.bytes,
+      width: cameraImage.width,
+      height: cameraImage.height,
+      stride: luma.bytesPerRow,
+      pixelStride: luma.bytesPerPixel ?? 1,
+      rotation: rotationDegrees,
+      landmarks: normalizedLandmarks
+          .map((point) => (x: point.dx, y: point.dy))
+          .toList(growable: false),
+      mirrorHorizontally: mirrorHorizontally,
+    );
+    if (prediction == null) {
+      throw StateError('Frame kamera tidak menghasilkan prediksi tangan.');
+    }
+    return _adapt(prediction);
+  }
+
   Future<SignPrediction> classifyFile(
     String path, {
     SignModel model = SignModel.svmHog,
   }) async {
-    try {
-      final image = await _stillDetector.loadImage(path);
-      final landmarks = await _stillDetector.detect(image);
-      final pts = landmarks
-          .map((p) => (x: p.dx, y: p.dy))
-          .toList(growable: false);
-      return _adapt(await _backend.classifyFileWithLandmarks(path, pts));
-    } on HandImageException {
-      return _adapt(await _backend.classifyFile(path));
-    }
+    final image = await _stillDetector.loadImage(path);
+    final landmarks = await _stillDetector.detect(image);
+    final pts = landmarks
+        .map((p) => (x: p.dx, y: p.dy))
+        .toList(growable: false);
+    return _adapt(await _backend.classifyFileWithLandmarks(path, pts));
   }
 
   Future<SignPrediction> classifyUploadFile(

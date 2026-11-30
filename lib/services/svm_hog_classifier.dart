@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 
 import 'svm_hog_input.dart';
 import 'svm_hog_model.dart';
@@ -25,6 +26,8 @@ class SvmHogClassifier {
   static final SvmHogClassifier instance = SvmHogClassifier._();
   static const modelId = 'svm_multimodal_contour_v3';
   Future<({Isolate isolate, SendPort port})>? _worker;
+
+  bool get isReady => _worker != null;
 
   Future<void> initialize() async {
     await _getWorker();
@@ -69,8 +72,6 @@ class SvmHogClassifier {
     }
   }
 
-
-
   /// Hybrid 1867-dim classification on a photo file using MediaPipe 21 landmarks.
   Future<SvmHogPrediction> classifyFileWithLandmarks(
     String path,
@@ -96,9 +97,19 @@ class SvmHogClassifier {
     required int pixelStride,
     required int rotation,
     required List<({double x, double y})> landmarks,
+    bool mirrorHorizontally = false,
   }) {
     final coords = landmarks.map((p) => (p.x, p.y)).toList(growable: false);
-    return _classify((bytes, width, height, stride, pixelStride, rotation, coords));
+    return _classify((
+      bytes,
+      width,
+      height,
+      stride,
+      pixelStride,
+      rotation,
+      coords,
+      mirrorHorizontally,
+    ));
   }
 
   /// Classify directly from 21 MediaPipe hand landmarks (52 geometric features).
@@ -125,7 +136,6 @@ class SvmHogClassifier {
     }
     return prediction;
   }
-
 
   /// Classify a photo file using normalized MediaPipe ROI (0.0..1.0).
   Future<SvmHogPrediction> classifyFileWithNormalizedRoi(
@@ -178,7 +188,6 @@ class SvmHogClassifier {
     required int rotation,
   }) => _classify((bytes, width, height, stride, pixelStride, rotation));
 
-
   /// Classify a live camera luma frame using normalized MediaPipe ROI (0.0..1.0).
   Future<SvmHogPrediction?> classifyLumaWithNormalizedRoi({
     required Uint8List bytes,
@@ -192,17 +201,17 @@ class SvmHogClassifier {
     required double normRight,
     required double normBottom,
   }) => _classify((
-        bytes,
-        width,
-        height,
-        stride,
-        pixelStride,
-        rotation,
-        normLeft,
-        normTop,
-        normRight,
-        normBottom,
-      ));
+    bytes,
+    width,
+    height,
+    stride,
+    pixelStride,
+    rotation,
+    normLeft,
+    normTop,
+    normRight,
+    normBottom,
+  ));
 
   /// Classify a live camera luma frame using an external MediaPipe hand bounding box.
   Future<SvmHogPrediction?> classifyLumaWithRoi({
@@ -217,17 +226,17 @@ class SvmHogClassifier {
     required int right,
     required int bottom,
   }) => _classify((
-        bytes,
-        width,
-        height,
-        stride,
-        pixelStride,
-        rotation,
-        left,
-        top,
-        right,
-        bottom,
-      ));
+    bytes,
+    width,
+    height,
+    stride,
+    pixelStride,
+    rotation,
+    left,
+    top,
+    right,
+    bottom,
+  ));
 
   Future<SvmHogPrediction?> _classify(Object input) async {
     final worker = await _getWorker();
@@ -260,10 +269,18 @@ class SvmHogClassifier {
 
         if (input is (String, List<(double, double)>)) {
           final (path, coords) = input;
-          final pts = coords.map((e) => (x: e.$1, y: e.$2)).toList(growable: false);
+          final pts = coords
+              .map((e) => (x: e.$1, y: e.$2))
+              .toList(growable: false);
           if (model.featureCount == SvmHogModel.landmarkFeatureCount) {
             final p = model.predictLandmarks(pts);
-            reply.send(SvmHogPrediction(label: p.label, scores: p.scores, accepted: p.accepted));
+            reply.send(
+              SvmHogPrediction(
+                label: p.label,
+                scores: p.scores,
+                accepted: p.accepted,
+              ),
+            );
             return;
           }
           final image = SvmHogInput.decode(File(path).readAsBytesSync());
@@ -289,18 +306,123 @@ class SvmHogClassifier {
           final p = model.featureCount == SvmHogModel.hybridFeatureCount
               ? model.predictCropsWithLandmarks(crops, pts)
               : model.predictCrops(crops);
-          reply.send(SvmHogPrediction(label: p.label, scores: p.scores, accepted: p.accepted));
+          reply.send(
+            SvmHogPrediction(
+              label: p.label,
+              scores: p.scores,
+              accepted: p.accepted,
+            ),
+          );
           return;
         }
-        if (input is (Uint8List, int, int, int, int, int, List<(double, double)>)) {
-          final (bytes, width, height, stride, pixelStride, rotation, coords) = input;
-          final pts = coords.map((e) => (x: e.$1, y: e.$2)).toList(growable: false);
+        if (input
+            is (
+              Uint8List,
+              int,
+              int,
+              int,
+              int,
+              int,
+              List<(double, double)>,
+              bool,
+            )) {
+          final (
+            bytes,
+            width,
+            height,
+            stride,
+            pixelStride,
+            rotation,
+            coords,
+            mirrorHorizontally,
+          ) = input;
+          final pts = coords
+              .map(
+                (point) => (
+                  x: mirrorHorizontally ? 1 - point.$1 : point.$1,
+                  y: point.$2,
+                ),
+              )
+              .toList(growable: false);
           if (model.featureCount == SvmHogModel.landmarkFeatureCount) {
-            final p = model.predictLandmarks(pts);
-            reply.send(SvmHogPrediction(label: p.label, scores: p.scores, accepted: p.accepted));
+            final prediction = model.predictLandmarks(pts);
+            reply.send(
+              SvmHogPrediction(
+                label: prediction.label,
+                scores: prediction.scores,
+                accepted: prediction.accepted,
+              ),
+            );
             return;
           }
-          final image = SvmHogInput.fromLuma(bytes, width, height, stride, pixelStride, rotation);
+          var image = SvmHogInput.fromLuma(
+            bytes,
+            width,
+            height,
+            stride,
+            pixelStride,
+            rotation,
+          );
+          if (image == null) {
+            reply.send('Format gambar tidak dapat dibaca.');
+            return;
+          }
+          if (mirrorHorizontally) image = img.flipHorizontal(image);
+          var minX = 1.0, minY = 1.0, maxX = 0.0, maxY = 0.0;
+          for (final point in pts) {
+            if (point.x < minX) minX = point.x;
+            if (point.y < minY) minY = point.y;
+            if (point.x > maxX) maxX = point.x;
+            if (point.y > maxY) maxY = point.y;
+          }
+          final crops = SvmHogInput.prepareHandCropFromNormalizedRoi(
+            image,
+            normLeft: minX,
+            normTop: minY,
+            normRight: maxX,
+            normBottom: maxY,
+            tightFraming: true,
+          );
+          final prediction =
+              model.featureCount == SvmHogModel.hybridFeatureCount
+              ? model.predictCropsWithLandmarks(crops, pts)
+              : model.predictCrops(crops);
+          reply.send(
+            SvmHogPrediction(
+              label: prediction.label,
+              scores: prediction.scores,
+              accepted: prediction.accepted,
+            ),
+          );
+          return;
+        }
+        if (input
+            is (Uint8List, int, int, int, int, int, List<(double, double)>)) {
+          final (bytes, width, height, stride, pixelStride, rotation, coords) =
+              input;
+          final pts = coords
+              .map((e) => (x: e.$1, y: e.$2))
+              .toList(growable: false);
+          if (model.featureCount == SvmHogModel.landmarkFeatureCount) {
+            final p = model.predictLandmarks(pts);
+            reply.send(
+              SvmHogPrediction(
+                label: p.label,
+                scores: p.scores,
+                accepted: p.accepted,
+              ),
+            );
+            return;
+          }
+
+          final image = SvmHogInput.fromLuma(
+            bytes,
+            width,
+            height,
+            stride,
+            pixelStride,
+            rotation,
+          );
           if (image == null) {
             reply.send('Format gambar tidak dapat dibaca.');
             return;
@@ -323,7 +445,13 @@ class SvmHogClassifier {
           final p = model.featureCount == SvmHogModel.hybridFeatureCount
               ? model.predictCropsWithLandmarks(crops, pts)
               : model.predictCrops(crops);
-          reply.send(SvmHogPrediction(label: p.label, scores: p.scores, accepted: p.accepted));
+          reply.send(
+            SvmHogPrediction(
+              label: p.label,
+              scores: p.scores,
+              accepted: p.accepted,
+            ),
+          );
           return;
         }
 
@@ -331,7 +459,9 @@ class SvmHogClassifier {
 
         if (input is List<(double, double)>) {
           if (model.featureCount != SvmHogModel.landmarkFeatureCount) {
-            reply.send('Model svm_hog.bin.gz belum diganti ke model landmark 52 fitur.');
+            reply.send(
+              'Model svm_hog.bin.gz belum diganti ke model landmark 52 fitur.',
+            );
             return;
           }
           final pts = input
@@ -444,7 +574,6 @@ class SvmHogClassifier {
           );
           return;
         }
-
 
         if (input
             is (

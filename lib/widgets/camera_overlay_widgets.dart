@@ -20,12 +20,16 @@ class RoundCameraButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return IconButton(
       style: IconButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: _modelSelectionBlue,
-        disabledBackgroundColor: Colors.white,
-        disabledForegroundColor: const Color(0xFF9AAAC4),
+        backgroundColor: isDarkMode ? Colors.black : Colors.white,
+        foregroundColor: isDarkMode ? colors.primary : _modelSelectionBlue,
+        disabledBackgroundColor: isDarkMode ? Colors.black : Colors.white,
+        disabledForegroundColor: isDarkMode
+            ? colors.onSurfaceVariant
+            : const Color(0xFF9AAAC4),
         minimumSize: const Size.square(48),
         shape: const CircleBorder(),
         elevation: 2,
@@ -163,9 +167,12 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.96),
+        color: isDarkMode
+            ? Colors.black
+            : colors.surface.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: colors.outlineVariant),
         boxShadow: [
