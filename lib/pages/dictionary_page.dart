@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 import '../screens/sign_guide_screen.dart';
 import 'guide_page.dart';
+
 class DictionaryPage extends StatelessWidget {
   const DictionaryPage({super.key});
 
@@ -22,7 +23,10 @@ class DictionaryPage extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Panduan Penggunaan',
+            tooltip: translateAppText(
+              'Panduan Penggunaan',
+              appLanguageCode(context),
+            ),
             icon: const Icon(
               Icons.help_outline_rounded,
               color: Color(0xFF2864F0),

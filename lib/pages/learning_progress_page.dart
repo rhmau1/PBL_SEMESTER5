@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/badge_item.dart';
@@ -47,7 +47,10 @@ class LearningProgressPage extends ConsumerWidget {
                 margin: const EdgeInsets.only(left: 12),
                 child: IconButton(
                   icon: const Icon(Icons.arrow_back_rounded, color: _ink),
-                  tooltip: 'Kembali',
+                  tooltip: translateAppText(
+                    'Kembali',
+                    appLanguageCode(context),
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
               )

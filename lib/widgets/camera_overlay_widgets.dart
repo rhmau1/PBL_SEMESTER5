@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 import '../services/sign_classifier.dart';
 

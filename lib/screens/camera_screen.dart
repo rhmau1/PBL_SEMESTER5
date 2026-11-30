@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:hand_landmarker/hand_landmarker.dart';
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -1071,7 +1071,10 @@ class _CameraScreenState extends State<CameraScreen>
                       const SizedBox(width: 8),
                       RoundCameraButton(
                         key: const ValueKey('camera-switch-button'),
-                        tooltip: 'Ganti kamera',
+                        tooltip: translateAppText(
+                          'Ganti kamera',
+                          appLanguageCode(context),
+                        ),
                         onPressed:
                             _cameras.length > 1 &&
                                 !_isTargetAnalysisStarting &&
@@ -1245,7 +1248,10 @@ class _CameraScreenState extends State<CameraScreen>
                       const SizedBox(width: 8),
                       RoundCameraButton(
                         key: const ValueKey('camera-switch-button'),
-                        tooltip: 'Ganti kamera',
+                        tooltip: translateAppText(
+                          'Ganti kamera',
+                          appLanguageCode(context),
+                        ),
                         onPressed:
                             _cameras.length > 1 && !busy && !_isInitializing
                             ? _switchCamera

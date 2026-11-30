@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/badge_item.dart';
@@ -114,7 +114,10 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                       color: _ink,
                       size: 20,
                     ),
-                    tooltip: 'Tutup',
+                    tooltip: translateAppText(
+                      'Tutup',
+                      appLanguageCode(context),
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),

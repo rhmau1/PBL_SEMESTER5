@@ -52,6 +52,7 @@ Aplikasi ini dibangun dengan mengimplementasikan capaian pembelajaran dari empat
   * Tampilan Onboarding 4 langkah interaktif untuk pengguna baru.
   * Dukungan tema terang dan gelap (*Dark/Light Mode*) yang konsisten.
   * Sistem Gamifikasi: Perhitungan akumulasi poin XP, pelacak streak latihan harian, dan 5 tingkatan lencana (*badges*): *Keep Learning, Good, Excellent, Perfect,* hingga *Impossible*.
+  * Pilihan bahasa Indonesia/Inggris melalui toggle di halaman Beranda, tersimpan untuk sesi berikutnya.
   * Tiga Mode Akses Deteksi Fleksibel: Mode **Video** (live stream kontinu), Mode **Foto** (jepret instan), dan Mode **Upload** (pilihan satu atau banyak gambar dari galeri).
 
 ### 2. Pembelajaran Mesin (Machine Learning)
