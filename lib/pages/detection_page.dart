@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 import '../models/history_item.dart';
 import '../services/sign_classifier.dart';

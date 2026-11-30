@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
@@ -42,26 +42,28 @@ class AppBottomNav extends StatelessWidget {
               fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
-            items: const [
+            items: [
               BottomNavigationBarItem(
                 icon: Icon(Icons.home_outlined),
                 activeIcon: _SelectedNavIcon(icon: Icons.home_outlined),
-                label: 'Home',
+                label: translateAppText('Beranda', appLanguageCode(context)),
               ),
               BottomNavigationBarItem(
                 icon: Icon(Icons.center_focus_weak_rounded),
-                activeIcon: _SelectedNavIcon(icon: Icons.center_focus_weak_rounded),
-                label: 'Deteksi',
+                activeIcon: _SelectedNavIcon(
+                  icon: Icons.center_focus_weak_rounded,
+                ),
+                label: translateAppText('Deteksi', appLanguageCode(context)),
               ),
               BottomNavigationBarItem(
                 icon: Icon(Icons.menu_book_outlined),
                 activeIcon: _SelectedNavIcon(icon: Icons.menu_book_outlined),
-                label: 'Kamus',
+                label: translateAppText('Kamus', appLanguageCode(context)),
               ),
               BottomNavigationBarItem(
                 icon: Icon(Icons.history_rounded),
                 activeIcon: _SelectedNavIcon(icon: Icons.history_rounded),
-                label: 'Riwayat',
+                label: translateAppText('Riwayat', appLanguageCode(context)),
               ),
             ],
           );
@@ -69,7 +71,6 @@ class AppBottomNav extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _SelectedNavIcon extends StatelessWidget {

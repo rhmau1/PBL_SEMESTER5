@@ -60,6 +60,12 @@ Future<void> _navigate(WidgetTester tester, String label) async {
   expect(find.byType(BottomNavigationBar), findsOneWidget);
 }
 
+Finder _renderedText(String text) => find.byWidgetPredicate(
+  (widget) =>
+      widget is RichText &&
+      widget.text.toPlainText(includeSemanticsLabels: false) == text,
+);
+
 void main() {
   testWidgets('Home menu opens camera Video, Foto, and Upload', (tester) async {
     await _showApp(tester);
@@ -86,6 +92,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CameraScreen), findsNothing);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('language switch changes the app UI and saves the selection', (
+    tester,
+  ) async {
+    await _showApp(tester);
+    expect(find.text('Deteksi Kamera'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('language-switch')));
+    await tester.pumpAndSettle();
+
+    expect(_renderedText('Camera Detection'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    await tester.tap(find.text('Dictionary'));
+    await tester.pumpAndSettle();
+    expect(_renderedText('Sign Language Guide'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(languagePreferenceKey), 'en');
     expect(tester.takeException(), isNull);
   });
 
@@ -147,7 +172,7 @@ void main() {
     expect(find.text('ABC'), findsOneWidget);
     expect(find.textContaining('Keyakinan model: 93.0%'), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
-    await _navigate(tester, 'Home');
+    await _navigate(tester, 'Beranda');
     expect(find.text('Deteksi Kamera'), findsOneWidget);
     await _navigate(tester, 'Deteksi');
     expect(find.byType(CameraScreen), findsOneWidget);

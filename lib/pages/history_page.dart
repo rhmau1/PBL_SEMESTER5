@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/history_item.dart';
@@ -68,7 +68,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Hapus semua riwayat',
+            tooltip: translateAppText(
+              'Hapus semua riwayat',
+              appLanguageCode(context),
+            ),
             icon: const Icon(Icons.delete_sweep_outlined),
             color: const Color(0xFFE05A61),
             onPressed: hasItems ? () => _confirmClearAll(context, ref) : null,
@@ -302,7 +305,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   ),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Tutup',
+                    tooltip: translateAppText(
+                      'Tutup',
+                      appLanguageCode(context),
+                    ),
                     onPressed: () => Navigator.pop(ctx),
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.white,
@@ -788,7 +794,10 @@ class _HistoryItemTile extends StatelessWidget {
                       width: 34,
                       height: 30,
                       child: IconButton(
-                        tooltip: 'Hapus riwayat',
+                        tooltip: translateAppText(
+                          'Hapus riwayat',
+                          appLanguageCode(context),
+                        ),
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(

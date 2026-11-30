@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 import '../models/sign_guide_item.dart';
 
@@ -151,6 +151,7 @@ class _LetterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
+      key: ValueKey('dictionary-letter-${item.letter}'),
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
       elevation: 2,
@@ -273,7 +274,10 @@ class _LetterCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     IconButton(
-                      tooltip: 'Tutup',
+                      tooltip: translateAppText(
+                        'Tutup',
+                        appLanguageCode(context),
+                      ),
                       onPressed: () => Navigator.pop(context),
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.white,

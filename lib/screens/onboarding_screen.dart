@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../services/onboarding_preferences.dart';

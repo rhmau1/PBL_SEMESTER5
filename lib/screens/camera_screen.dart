@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:hand_landmarker/hand_landmarker.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../widgets/camera_overlay_widgets.dart';
 import '../models/history_item.dart';
 import '../models/jz_clip_result.dart';
 import '../models/sign_prediction.dart';
@@ -14,6 +15,11 @@ import '../services/camera_preview_size.dart';
 import '../services/sign_classifier.dart';
 import '../services/stable_sign.dart';
 import '../widgets/full_bleed_camera_preview.dart';
+import '../services/llm_autocorrect_service.dart';
+import '../pages/learning_progress_page.dart';
+import '../widgets/session_complete_sheet.dart';
+
+const _modelSelectionBlue = Color(0xFF2864F0);
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({
@@ -94,16 +100,92 @@ class _CameraScreenState extends State<CameraScreen>
   // Native camera resources belong to the app, even when navigation destroys
   // this State. A new screen must wait for the old controller's disposal.
   static Future<void>? _cameraLifecycleQueue;
+  HandLandmarkerPlugin? _handLandmarker;
+  StreamSubscription<List<Hand>>? _landmarkSubscription;
+  List<Hand> _latestHands = const [];
+  int _lastHandDetectedAtMs = 0;
+  int _lastMpFeedAtMs = 0;
 
   bool get _isAnalysisActive => _isSessionActive || _isTargetAnalysisActive;
-  bool get _isJzTarget => _selectedTarget == 'J' || _selectedTarget == 'Z';
-  bool get _isJzBusy =>
-      _isJzStarting || _isJzCapturing || _isJzFinishing || _isJzCancelling;
+
+  Future<void> _showModelPicker() async {
+    if (_isTakingPhoto || _isClassifyingPhoto || _isSavingPhotoHistory) return;
+    var selectedModel = _selectedModel;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final colors = Theme.of(context).colorScheme;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pilih Model AI',
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pilih model yang digunakan untuk deteksi isyarat.',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 18),
+                for (final model in SignModel.values) ...[
+                  ModelOption(
+                    key: ValueKey('camera-model-option-${model.id}'),
+                    model: model,
+                    selected: selectedModel == model,
+                    onTap: () => setSheetState(() => selectedModel = model),
+                  ),
+                  if (model != SignModel.values.last)
+                    const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const ValueKey('camera-model-confirm'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _modelSelectionBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        if (_selectedModel != selectedModel) {
+                          _selectedModel = selectedModel;
+                          _photoPrediction = null;
+                          _photoHistorySaved = false;
+                          _resetRecognitionState(clearTargetResults: true);
+                        }
+                      });
+                      widget.onModelChanged?.call(selectedModel);
+                      Navigator.of(sheetContext).pop();
+                    },
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Gunakan Model Terpilih'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.cameraEnabled && !widget.photoMode) {
+      _initHandLandmarker();
+    }
     if (widget.cameraEnabled) {
       unawaited(_initializeCameras());
     } else {
@@ -240,6 +322,7 @@ class _CameraScreenState extends State<CameraScreen>
         return;
       }
       setState(() => _controller = controller);
+      unawaited(SignClassifier.instance.initialize(model: _selectedModel));
       await _refreshPreviewSize(controller);
       if (!widget.photoMode && _selectedTarget.isNotEmpty) {
         await _startTargetAnalysis(resetResults: false);
@@ -276,6 +359,35 @@ class _CameraScreenState extends State<CameraScreen>
       if (_isCurrentCameraRequest(generation)) {
         setState(() => _isInitializing = false);
       }
+    }
+  }
+
+  void _initHandLandmarker() {
+    try {
+      _handLandmarker = HandLandmarkerPlugin.create(
+        numHands: 1,
+        minHandDetectionConfidence: 0.35,
+        delegate: HandLandmarkerDelegate.cpu,
+      );
+    } catch (_) {
+      try {
+        _handLandmarker = HandLandmarkerPlugin.create(
+          numHands: 1,
+          minHandDetectionConfidence: 0.5,
+          delegate: HandLandmarkerDelegate.cpu,
+        );
+      } catch (e) {
+        debugPrint('MediaPipe HandLandmarker gagal dimuat: $e');
+      }
+    }
+    final plugin = _handLandmarker;
+    if (plugin != null) {
+      _landmarkSubscription = plugin.landmarkStream.listen((hands) {
+        _latestHands = hands;
+        if (hands.isNotEmpty) {
+          _lastHandDetectedAtMs = _frameClock.elapsedMilliseconds;
+        }
+      });
     }
   }
 
@@ -320,8 +432,9 @@ class _CameraScreenState extends State<CameraScreen>
         // CameraX rebinds its use cases when recording starts; reapply the
         // portrait target rotation immediately before that transition.
         await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
-        invalidateCameraPreviewGeometry(controller);
-        await controller.startVideoRecording(onAvailable: _onCameraFrame);
+        if (!controller.value.isStreamingImages) {
+          await controller.startImageStream(_onCameraFrame);
+        }
         await _refreshPreviewSize(controller);
       });
     } catch (error) {
@@ -734,12 +847,22 @@ class _CameraScreenState extends State<CameraScreen>
     if (!mounted ||
         !_appIsActive ||
         !_isAnalysisActive ||
-        _processingFrame ||
         controller == null ||
-        now - _lastFrameAt < 250 ||
         (cameraImage.format.group != ImageFormatGroup.yuv420 &&
             cameraImage.format.group != ImageFormatGroup.nv21) ||
         cameraImage.planes.isEmpty) {
+      return;
+    }
+    if (now - _lastMpFeedAtMs >= 80) {
+      _lastMpFeedAtMs = now;
+      try {
+        _handLandmarker?.processFrame(
+          cameraImage,
+          controller.description.sensorOrientation,
+        );
+      } catch (_) {}
+    }
+    if (_processingFrame || now - _lastFrameAt < 250) {
       return;
     }
     _lastFrameAt = now;
@@ -760,14 +883,48 @@ class _CameraScreenState extends State<CameraScreen>
         generation == _recognitionGeneration;
     try {
       final luma = image.planes.first;
-      final prediction = await SignClassifier.instance.classifyLuma(
-        bytes: luma.bytes,
-        width: image.width,
-        height: image.height,
-        stride: luma.bytesPerRow,
-        pixelStride: luma.bytesPerPixel ?? 1,
-        rotation: controller.description.sensorOrientation,
-      );
+      final hasFreshMpHand =
+          _latestHands.isNotEmpty &&
+          (_frameClock.elapsedMilliseconds - _lastHandDetectedAtMs) <= 600;
+      SignPrediction? prediction;
+      if (hasFreshMpHand) {
+        final sensorRot = controller.description.sensorOrientation;
+        final landmarks = _latestHands.first.landmarks
+            .map((lm) {
+              return switch (sensorRot) {
+                90 => (x: 1.0 - lm.y, y: lm.x),
+                180 => (x: 1.0 - lm.x, y: 1.0 - lm.y),
+                270 => (x: lm.y, y: 1.0 - lm.x),
+                _ => (x: lm.x, y: lm.y),
+              };
+            })
+            .toList(growable: false);
+        prediction = await SignClassifier.instance.classifyLumaWithLandmarks(
+          bytes: luma.bytes,
+          width: image.width,
+          height: image.height,
+          stride: luma.bytesPerRow,
+          pixelStride: luma.bytesPerPixel ?? 1,
+          rotation: controller.description.sensorOrientation,
+          landmarks: landmarks,
+        );
+        debugPrint(
+          'MP_ORIENT lens=${controller.description.lensDirection.name} '
+          'sensor=${controller.description.sensorOrientation} '
+          'w=(${landmarks[0].x.toStringAsFixed(2)},${landmarks[0].y.toStringAsFixed(2)}) '
+          'm9=(${landmarks[9].x.toStringAsFixed(2)},${landmarks[9].y.toStringAsFixed(2)}) '
+          'pred=${prediction?.label} acc=${prediction?.agreement}',
+        );
+      } else {
+        prediction = await SignClassifier.instance.classifyLuma(
+          bytes: luma.bytes,
+          width: image.width,
+          height: image.height,
+          stride: luma.bytesPerRow,
+          pixelStride: luma.bytesPerPixel ?? 1,
+          rotation: controller.description.sensorOrientation,
+        );
+      }
       if (!isCurrent()) return;
       final label = _stableSign.add(
         prediction?.accepted == true ? prediction!.label : null,
@@ -810,7 +967,6 @@ class _CameraScreenState extends State<CameraScreen>
       await _queueCameraLifecycle(() async {
         if (controller == null || !identical(controller, _controller)) return;
         if (controller.value.isRecordingVideo) {
-          invalidateCameraPreviewGeometry(controller);
           final recording = await controller.stopVideoRecording();
           // Stopping recording rebinds the preview use case. Restore its
           // portrait target rotation before refreshing the preview transform.
@@ -978,175 +1134,67 @@ class _CameraScreenState extends State<CameraScreen>
         : _validationPredictions;
     final sequence = displayedPredictions.join();
     final validationTotal = _validationPredictions.length;
-<<<<<<< HEAD
-    final validationCorrect = _validationPredictions
-        .where((label) => label == target)
-        .length;
-=======
     final validationCorrect = target.isEmpty
         ? 0
         : _validationPredictions.where((label) => label == target).length;
->>>>>>> 64a063fa631d59cbe2f320dff3f6a5a03b9f1787
     final validationAccuracy = validationTotal == 0
         ? 0.0
         : validationCorrect / validationTotal * 100;
+
+    // Panggil LLM hanya di mode bebas (target kosong) dan minimal 2 huruf
+    final Future<AutocorrectResult>? autocorrectFuture =
+        (target.isEmpty && sequence.length >= 2)
+        ? LlmAutocorrectService.instance.correctWord(sequence)
+        : null;
+
     return showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFFF4F7FC),
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 30),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(26),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x140E2343),
-                        blurRadius: 22,
-                        offset: Offset(0, 9),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE3F8EF),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.task_alt_rounded,
-                          size: 32,
-                          color: Color(0xFF10AD7E),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        target.isEmpty
-                            ? 'Hasil sesi'
-                            : 'Hasil uji target $target',
-                        style: const TextStyle(
-                          color: Color(0xFF172642),
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 18,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF0FF),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          sequence.isEmpty
-                              ? 'Belum ada huruf yang stabil.'
-                              : sequence,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: sequence.isEmpty
-                                ? const Color(0xFF7585A2)
-                                : const Color(0xFF2864F0),
-                            fontSize: sequence.isEmpty ? 15 : 34,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: sequence.isEmpty ? 0 : 6,
-                          ),
-                        ),
-                      ),
-                      if (displayedPredictions.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          target.isEmpty
-                              ? '${displayedPredictions.length} huruf dikenali tanpa spasi'
-                              : '${displayedPredictions.length} percobaan stabil direkam',
-                          style: const TextStyle(
-                            color: Color(0xFF7585A2),
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: displayedPredictions
-                              .map(
-                                (letter) => Chip(
-                                  backgroundColor: const Color(0xFFEAF0FF),
-                                  label: Text(
-                                    letter,
-                                    style: const TextStyle(
-                                      color: Color(0xFF2864F0),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
-                      if (target.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE3F8EF),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            validationTotal == 0
-                                ? 'Validasi target $target: belum ada prediksi stabil.'
-                                : 'Validasi target $target: $validationCorrect/$validationTotal benar (${validationAccuracy.toStringAsFixed(1)}%).',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Color(0xFF087D5B),
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => SessionCompleteSheet(
+        displayedPredictions: displayedPredictions,
+        target: target,
+        validationCorrect: validationCorrect,
+        validationTotal: validationTotal,
+        validationAccuracy: validationAccuracy,
+        savedVideoPath: _savedVideoPath,
+        autocorrectFuture: autocorrectFuture,
+        onContinue: () {
+          if (mounted) {
+            _resetRecognitionState();
+          }
+        },
+        onViewProgress: () {
+          if (mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => LearningProgressPage(
+                  onContinueLearning: () {
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    }
+                  },
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  _savedVideoPath == null
-                      ? 'Video tidak berhasil disimpan.'
-                      : 'Video tersimpan di:\n$_savedVideoPath',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFF7585A2),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+              ),
+            );
+          }
+        },
       ),
     );
   }
 
-  Future<void> _refreshPreviewSize(CameraController controller) {
-    return synchronizeCameraPreviewSize(
-      controller,
-      isCurrent: () => mounted && identical(controller, _controller),
+  Future<void> _refreshPreviewSize(CameraController controller) async {
+    bool isCurrent() => mounted && identical(controller, _controller);
+    await synchronizeCameraPreviewSize(controller, isCurrent: isCurrent);
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 200), () {
+        if (!isCurrent()) return Future<void>.value();
+        return synchronizeCameraPreviewSize(controller, isCurrent: isCurrent);
+      }),
     );
   }
 
@@ -1241,19 +1289,15 @@ class _CameraScreenState extends State<CameraScreen>
   void dispose() {
     _photoGeneration++;
     WidgetsBinding.instance.removeObserver(this);
-    _jzLimitTimer?.cancel();
-    unawaited(
-      _disposeCamera().whenComplete(_jz.dispose).catchError((Object error) {
-        debugPrint('Penutupan kamera/JZ: $error');
-      }),
-    );
+    unawaited(_landmarkSubscription?.cancel());
+    _handLandmarker?.dispose();
+    unawaited(_disposeCamera());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.photoMode) return _buildPhotoScreen();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isTargetMode = _selectedTarget.isNotEmpty;
     final eventCount = _selectedTarget.isEmpty
         ? _sessionLetters.length
@@ -1267,31 +1311,24 @@ class _CameraScreenState extends State<CameraScreen>
     final showSetupControls = !_isSessionActive && !isTargetMode;
     return ColoredBox(
       key: const PageStorageKey('camera'),
-      color: isDark ? const Color(0xFF090D16) : const Color(0xFFF4F7FC),
+      color: const Color(0xFFF4F7FC),
       child: Stack(
         fit: StackFit.expand,
         children: [
           _buildCameraPreview(),
-          IgnorePointer(
+          const IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   stops: [0, 0.24, 0.62, 1],
-                  colors: isDark
-                      ? const [
-                          Color(0xFF090D16),
-                          Color(0x18090D16),
-                          Color(0x12090D16),
-                          Color(0xFF090D16),
-                        ]
-                      : const [
-                          Color(0xFFF4F7FC),
-                          Color(0x18FFFFFF),
-                          Color(0x12FFFFFF),
-                          Color(0xFFF4F7FC),
-                        ],
+                  colors: [
+                    Color(0xFFF4F7FC),
+                    Color(0x18FFFFFF),
+                    Color(0x12FFFFFF),
+                    Color(0xFFF4F7FC),
+                  ],
                 ),
               ),
             ),
@@ -1313,21 +1350,15 @@ class _CameraScreenState extends State<CameraScreen>
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xE6101724)
-                          : Colors.white.withValues(alpha: 0.92),
+                      color: Colors.white.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF263246)
-                            : const Color(0xFFE2E9F3),
-                      ),
+                      border: Border.all(color: const Color(0xFFE2E9F3)),
                     ),
                     child: Row(
                       children: [
                         Expanded(child: _buildModeSelector()),
                         const SizedBox(width: 8),
-                        _StatusPill(
+                        StatusPill(
                           active: _isAnalysisActive,
                           handDetected: _handDetected,
                         ),
@@ -1338,7 +1369,7 @@ class _CameraScreenState extends State<CameraScreen>
                   Row(
                     children: [
                       Expanded(
-                        child: _ActiveModelCard(
+                        child: ActiveModelCard(
                           model: _selectedModel.name,
                           onTap:
                               _isTakingPhoto ||
@@ -1349,9 +1380,12 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _RoundCameraButton(
+                      RoundCameraButton(
                         key: const ValueKey('camera-switch-button'),
-                        tooltip: 'Ganti kamera',
+                        tooltip: translateAppText(
+                          'Ganti kamera',
+                          appLanguageCode(context),
+                        ),
                         onPressed:
                             _cameras.length > 1 &&
                                 !_isTargetAnalysisStarting &&
@@ -1367,11 +1401,11 @@ class _CameraScreenState extends State<CameraScreen>
                 const Expanded(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: _DetectionFrame(),
+                    child: DetectionFrame(),
                   ),
                 ),
                 if (showLiveResults) ...[
-                  _LiveResultCard(
+                  LiveResultCard(
                     key: const ValueKey('camera-live-results'),
                     active: _isAnalysisActive || _isTargetAnalysisStarting,
                     handDetected: _handDetected,
@@ -1379,6 +1413,7 @@ class _CameraScreenState extends State<CameraScreen>
                     target: _selectedTarget,
                     latestPrediction: _latestTargetPrediction,
                     correctCount: validationCorrect,
+                    sessionSequence: _sessionLetters.join(' '),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -1510,46 +1545,40 @@ class _CameraScreenState extends State<CameraScreen>
             ),
             child: Column(
               children: [
-                _CameraHeader(
-                  title: 'Foto Isyarat',
-                  subtitle: '24 huruf statis. Gunakan Video untuk J/Z.',
-                  trailing: path == null
-                      ? _RoundCameraButton(
-                          tooltip: 'Ganti kamera',
-                          onPressed:
-                              _cameras.length > 1 && !busy && !_isInitializing
-                              ? _switchCamera
-                              : null,
-                          icon: Icons.cameraswitch_rounded,
-                        )
-                      : null,
-                ),
-                if (prediction == null) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF0FF),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: const Text(
-                        'MODE FOTO · SATU HURUF',
-                        style: TextStyle(
-                          color: Color(0xFF2864F0),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                        ),
+                const SizedBox(height: 70),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ActiveModelCard(
+                        model: _selectedModel.name,
+                        onTap: busy ? null : _showModelPicker,
                       ),
                     ),
+                    if (path == null) ...[
+                      const SizedBox(width: 8),
+                      RoundCameraButton(
+                        key: const ValueKey('camera-switch-button'),
+                        tooltip: translateAppText(
+                          'Ganti kamera',
+                          appLanguageCode(context),
+                        ),
+                        onPressed:
+                            _cameras.length > 1 && !busy && !_isInitializing
+                            ? _switchCamera
+                            : null,
+                        icon: Icons.cameraswitch_rounded,
+                      ),
+                    ],
+                  ],
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: path == null
+                        ? const DetectionFrame()
+                        : const SizedBox.expand(),
                   ),
-                ],
-                const Spacer(),
+                ),
                 if (prediction != null || path != null)
                   Container(
                     key: const ValueKey('photo-result-card'),
@@ -1574,7 +1603,7 @@ class _CameraScreenState extends State<CameraScreen>
                             reliable ? prediction.label : 'Belum yakin',
                             style: TextStyle(
                               color: reliable
-                                  ? colors.primary
+                                  ? const Color(0xFF2864F0)
                                   : const Color(0xFFAE7010),
                               fontSize: reliable ? 48 : 24,
                               fontWeight: FontWeight.w900,
@@ -1613,25 +1642,22 @@ class _CameraScreenState extends State<CameraScreen>
                   SizedBox(
                     key: const ValueKey('photo-primary-action'),
                     width: double.infinity,
-                    height: 58,
+                    height: 52,
                     child: FilledButton.icon(
-<<<<<<< HEAD
+                      onPressed: !busy
+                          ? _cameraError != null
+                                ? _initializeCameras
+                                : (_controller?.value.isInitialized ?? false)
+                                ? _takePhoto
+                                : null
+                          : null,
                       style: FilledButton.styleFrom(
-                        backgroundColor: colors.primary,
+                        backgroundColor: const Color(0xFF2864F0),
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFF2864F0)
-                            .withValues(alpha: 0.5),
-                        disabledForegroundColor: Colors.white70,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(17),
                         ),
                       ),
-=======
->>>>>>> 64a063fa631d59cbe2f320dff3f6a5a03b9f1787
-                      onPressed:
-                          !busy && (_controller?.value.isInitialized ?? false)
-                          ? _takePhoto
-                          : null,
                       icon: const Icon(Icons.camera_alt_rounded),
                       label: Text(
                         _isTakingPhoto
@@ -1649,9 +1675,9 @@ class _CameraScreenState extends State<CameraScreen>
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: colors.primary,
-                            side: BorderSide(color: colors.outlineVariant),
-                            minimumSize: const Size(0, 58),
+                            foregroundColor: const Color(0xFF2864F0),
+                            side: const BorderSide(color: Color(0xFF2864F0)),
+                            minimumSize: const Size(0, 52),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(17),
                             ),
@@ -1669,7 +1695,7 @@ class _CameraScreenState extends State<CameraScreen>
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFF2864F0),
                               foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 58),
+                              minimumSize: const Size(0, 52),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(17),
                               ),
@@ -1844,587 +1870,5 @@ class _CameraScreenState extends State<CameraScreen>
       );
     }
     return FullBleedCameraPreview(controller: controller);
-  }
-}
-
-/// Keeps the overlay bottom-aligned while allowing access to every control
-/// when navigation, system insets, or larger text leave too little height.
-class _ScrollableCameraControls extends StatelessWidget {
-  const _ScrollableCameraControls({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: constraints.maxHeight),
-        child: IntrinsicHeight(child: Column(children: children)),
-      ),
-    ),
-  );
-}
-
-class _CameraHeader extends StatelessWidget {
-  const _CameraHeader({
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-  });
-
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E9F3)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x160E2343),
-            blurRadius: 16,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Color(0xFF172642),
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFF596B87),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-        ],
-      ),
-    );
-  }
-}
-
-class _RoundCameraButton extends StatelessWidget {
-  const _RoundCameraButton({
-    super.key,
-    required this.tooltip,
-    required this.onPressed,
-    required this.icon,
-  });
-
-  final String tooltip;
-  final VoidCallback? onPressed;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      style: IconButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF2864F0),
-        disabledBackgroundColor: Colors.white,
-        disabledForegroundColor: const Color(0xFF9AAAC4),
-        minimumSize: const Size.square(48),
-        shape: const CircleBorder(),
-        elevation: 2,
-      ),
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon),
-    );
-  }
-}
-
-class _DetectionFrame extends StatelessWidget {
-  const _DetectionFrame();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final side = math.min(
-          constraints.maxWidth * 0.9,
-          constraints.maxHeight * 0.94,
-        );
-        return Center(
-          child: SizedBox(
-            width: side,
-            height: side,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    key: const ValueKey('camera-detection-frame'),
-                    painter: _DashedRoundedBorderPainter(
-                      color: colors.primary.withValues(alpha: 0.82),
-                    ),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  left: 8,
-                  right: 8,
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.back_hand_rounded,
-                              color: Colors.white,
-                              size: 15,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'Posisikan tangan di sini',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _DashedRoundedBorderPainter extends CustomPainter {
-  const _DashedRoundedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(24)),
-      );
-    for (final metric in path.computeMetrics()) {
-      for (var distance = 0.0; distance < metric.length; distance += 16) {
-        canvas.drawPath(
-          metric.extractPath(distance, math.min(distance + 9, metric.length)),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRoundedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.active, required this.handDetected});
-
-  final bool active;
-  final bool handDetected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              active && handDetected
-                  ? Icons.back_hand_rounded
-                  : active
-                  ? Icons.search_rounded
-                  : Icons.pause_circle_outline,
-              size: 10,
-              color: active && handDetected
-                  ? colors.primary
-                  : active
-                  ? const Color(0xFFE3A21A)
-                  : const Color(0xFF7585A2),
-            ),
-            const SizedBox(width: 7),
-            Text(
-              active && handDetected
-                  ? 'TANGAN TERDETEKSI'
-                  : active
-                  ? 'CARI TANGAN'
-                  : 'SIAP',
-              style: TextStyle(
-                color: colors.onSurface,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModelOption extends StatelessWidget {
-  const _ModelOption({
-    super.key,
-    required this.model,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final SignModel model;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: selected
-          ? colors.primaryContainer.withValues(alpha: 0.55)
-          : colors.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(Icons.memory_rounded, color: colors.primary, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      model.name,
-                      style: TextStyle(
-                        color: colors.onSurface,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '24 huruf statis • Deteksi di perangkat',
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                color: colors.primary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActiveModelCard extends StatelessWidget {
-  const _ActiveModelCard({required this.onTap, required this.model});
-
-  final VoidCallback? onTap;
-  final String model;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surface.withValues(alpha: 0.94),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: const ValueKey('camera-model-selector'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.outlineVariant),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.memory_rounded, color: colors.primary, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'MODEL AI',
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'LatihIsyarat $model',
-                      style: TextStyle(
-                        color: colors.onSurface,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.expand_more_rounded, color: colors.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LiveResultCard extends StatelessWidget {
-  const _LiveResultCard({
-    super.key,
-    required this.active,
-    required this.handDetected,
-    required this.eventCount,
-    required this.target,
-    required this.latestPrediction,
-    required this.correctCount,
-  });
-
-  final bool active;
-  final bool handDetected;
-  final int eventCount;
-  final String target;
-  final String? latestPrediction;
-  final int correctCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final output = target.isNotEmpty
-        ? (handDetected ? latestPrediction : null) ?? '—'
-        : active && handDetected
-        ? 'Menganalisis...'
-        : '—';
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.97),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadow.withValues(alpha: 0.12),
-            blurRadius: 18,
-            offset: Offset(0, 7),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  active ? Icons.sensors_rounded : Icons.sensors_off_rounded,
-                  color: active ? colors.primary : colors.onSurfaceVariant,
-                  size: 17,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    target.isNotEmpty
-                        ? 'LIVE STREAM UJI HURUF $target'
-                        : 'LIVE STREAM DETEKSI ISYARAT',
-                    style: TextStyle(
-                      color: colors.primary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.6,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  active ? 'LIVE' : 'SIAP',
-                  style: TextStyle(
-                    color: active ? colors.primary : colors.onSurfaceVariant,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: colors.outlineVariant),
-              ),
-              child: Text(
-                output,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: output == '—'
-                      ? colors.onSurfaceVariant
-                      : colors.onSurface,
-                  fontSize: target.isNotEmpty ? 22 : 16,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.4,
-                ),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              _description,
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String get _title {
-    if (motionTarget) {
-      if (motionBusy) return 'Membaca gerakan $target';
-      if (_predictionIsReliable) {
-        return latestPrediction == target
-            ? 'Benar: terdeteksi $target'
-            : 'Belum tepat: terdeteksi $latestPrediction';
-      }
-      return 'Latihan gerakan $target';
-    }
-    if (motionBusy) return 'Membaca satu gerakan J/Z';
-    if (motionFeedback != null) return 'Latihan bebas';
-    if (target.isNotEmpty) {
-      if (!active) return 'Deteksi otomatis menunggu kamera';
-      if (!handDetected) return 'Tampilkan tangan untuk huruf $target';
-      if (latestPrediction == null) return 'Menganalisis target $target';
-      if (!_predictionIsReliable) return 'Belum yakin, tahan pose sebentar';
-      return latestPrediction == target
-          ? 'Benar: terdeteksi $target'
-          : 'Belum tepat: terdeteksi $latestPrediction';
-    }
-    if (!active) {
-      return 'Tekan Mulai untuk latihan bebas';
-    }
-    if (!handDetected) {
-      return 'Tampilkan tangan ke kamera';
-    }
-    return 'Tangan terdeteksi';
-  }
-
-  String get _description {
-    if (motionTarget && !motionBusy && _predictionIsReliable) {
-      return '$correctCount/$eventCount gerakan diterima sesuai target. '
-          'Keyakinan ${(latestConfidence! * 100).toStringAsFixed(1)}%.';
-    }
-    if (motionFeedback != null) return motionFeedback!;
-    if (motionTarget) {
-      return 'Tekan Mulai gerakan, peragakan lengkap, lalu tekan Selesai gerakan.';
-    }
-    if (target.isNotEmpty) {
-      if (!active) {
-        return 'Deteksi dimulai otomatis saat kamera siap; video tidak direkam.';
-      }
-      if (!handDetected) {
-        return 'Gunakan latar polos dan pastikan tangan terlihat utuh.';
-      }
-      if (latestPrediction == null) {
-        return 'Tahan pose sebentar sampai prediksi muncul.';
-      }
-      return '$correctCount/$eventCount percobaan stabil benar';
-    }
-    if (!active) {
-      return 'Hasil tampil di akhir. Untuk J/Z, gunakan Mulai J/Z saat sesi berjalan.';
-    }
-    if (!handDetected) {
-      return 'Gunakan latar polos dan pastikan tangan terlihat utuh.';
-    }
-    return '$eventCount huruf tersimpan. Hasil disembunyikan sampai sesi diakhiri.';
   }
 }

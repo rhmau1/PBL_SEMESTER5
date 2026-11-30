@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 import 'guide_page.dart';
 import 'learning_progress_page.dart';
@@ -8,11 +8,15 @@ class HomePage extends StatelessWidget {
     super.key,
     required this.onNavigate,
     required this.onUploadTap,
+    required this.languageCode,
+    required this.onLanguageChanged,
     this.onOpenGuide,
   });
 
   final ValueChanged<int> onNavigate;
   final VoidCallback onUploadTap;
+  final String languageCode;
+  final ValueChanged<String> onLanguageChanged;
   final VoidCallback? onOpenGuide;
 
   static const _ink = Color(0xFF172642);
@@ -31,6 +35,8 @@ class HomePage extends StatelessWidget {
             _HomeHeader(
               onOpenGuide: () => _openGuide(context),
               onOpenProgress: () => _openProgress(context),
+              languageCode: languageCode,
+              onLanguageChanged: onLanguageChanged,
             ),
             Expanded(
               child: ListView(
@@ -143,10 +149,17 @@ class HomePage extends StatelessWidget {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.onOpenGuide, required this.onOpenProgress});
+  const _HomeHeader({
+    required this.onOpenGuide,
+    required this.onOpenProgress,
+    required this.languageCode,
+    required this.onLanguageChanged,
+  });
 
   final VoidCallback onOpenGuide;
   final VoidCallback onOpenProgress;
+  final String languageCode;
+  final ValueChanged<String> onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -157,59 +170,102 @@ class _HomeHeader extends StatelessWidget {
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Color(0xFFE8EDF5))),
       ),
-      child: Row(
+      child: Column(
         children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'LatihIsyarat',
-                  style: TextStyle(
-                    color: HomePage._ink,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'LatihIsyarat',
+                      style: TextStyle(
+                        color: HomePage._ink,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Belajar isyarat, bangun koneksi.',
+                      style: TextStyle(color: HomePage._muted, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: translateAppText(
+                  'Progres Belajar & Lencana',
+                  languageCode,
+                ),
+                onPressed: onOpenProgress,
+                icon: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: HomePage._paleBlue,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.military_tech_rounded,
+                    color: HomePage._blue,
+                    size: 20,
                   ),
                 ),
-                SizedBox(height: 3),
+              ),
+              IconButton(
+                tooltip: translateAppText('Panduan Penggunaan', languageCode),
+                onPressed: onOpenGuide,
+                icon: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: HomePage._paleBlue,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.help_outline_rounded,
+                    color: HomePage._blue,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              key: const ValueKey('language-switch'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  'Belajar isyarat, bangun koneksi.',
-                  style: TextStyle(color: HomePage._muted, fontSize: 14),
+                  'ID',
+                  style: TextStyle(
+                    color: languageCode == 'id'
+                        ? HomePage._blue
+                        : HomePage._muted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Semantics(
+                  label: translateAppText('Ganti bahasa', languageCode),
+                  child: Switch(
+                    value: languageCode == 'en',
+                    onChanged: (enabled) =>
+                        onLanguageChanged(enabled ? 'en' : 'id'),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                Text(
+                  'EN',
+                  style: TextStyle(
+                    color: languageCode == 'en'
+                        ? HomePage._blue
+                        : HomePage._muted,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Progres Belajar & Badges',
-            onPressed: onOpenProgress,
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: HomePage._paleBlue,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.military_tech_rounded,
-                color: HomePage._blue,
-                size: 20,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Panduan Penggunaan',
-            onPressed: onOpenGuide,
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: HomePage._paleBlue,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.help_outline_rounded,
-                color: HomePage._blue,
-                size: 20,
-              ),
             ),
           ),
         ],
@@ -622,7 +678,7 @@ class _GamificationAction extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Progres Belajar & Badges',
+                      'Progres Belajar & Lencana',
                       style: TextStyle(
                         color: ink,
                         fontSize: 15,
@@ -631,7 +687,7 @@ class _GamificationAction extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Streak latihan, huruf dicoba, & 5 badges',
+                      'Streak latihan, huruf dicoba, & 5 lencana',
                       style: TextStyle(
                         color: muted,
                         fontSize: 12,
