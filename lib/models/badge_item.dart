@@ -1,6 +1,12 @@
 import 'gamification_progress.dart';
 
-enum BadgeTier { keepLearning, good, excellent, perfect, impossible }
+enum BadgeTier {
+  keepLearning,
+  good,
+  excellent,
+  perfect,
+  impossible,
+}
 
 class BadgeItem {
   final BadgeTier tier;
@@ -45,7 +51,7 @@ class BadgeItem {
       };
     }
 
-    final letterCount = progress.practicedLetters.length.clamp(0, 24);
+    final letterCount = progress.practicedLetters.length;
     return switch (tier) {
       BadgeTier.keepLearning => '0 / 1 sesi selesai',
       BadgeTier.good => '$letterCount / 5 huruf · sisa ${5 - letterCount}',
