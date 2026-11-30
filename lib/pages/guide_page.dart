@@ -390,6 +390,7 @@ class _FeatureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -458,11 +459,15 @@ class _FeatureCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: sub.isHighlight
                       ? GuidePage._amberBg
+                      : isDarkMode
+                      ? colors.surfaceContainerHighest
                       : const Color(0xFFF8FAFD),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: sub.isHighlight
                         ? GuidePage._amberBorder
+                        : isDarkMode
+                        ? colors.outlineVariant
                         : const Color(0xFFE8EEF7),
                   ),
                 ),

@@ -5,8 +5,6 @@ import '../models/gamification_progress.dart';
 import '../pages/badges_page.dart';
 import 'badge_svg_icon.dart';
 
-const _ink = Color(0xFF172642);
-const _muted = Color(0xFF7585A2);
 const _blue = Color(0xFF2864F0);
 const _paleBlue = Color(0xFFEAF0FF);
 
@@ -37,7 +35,7 @@ class BadgeUnlockedDialog extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -63,6 +61,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final isUnlocked = badge.isUnlocked(progress);
     final next = progress.nextBadge;
     final tierScore = _tierLevel(badge.tier);
@@ -81,15 +81,24 @@ class BadgeUnlockedDialog extends StatelessWidget {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7FC),
+                      color: isDarkMode
+                          ? colors.surfaceContainerHighest
+                          : const Color(0xFFF4F7FC),
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFE8EDF5)),
+                      border: Border.all(
+                        color: isDarkMode
+                            ? colors.outlineVariant
+                            : const Color(0xFFE8EDF5),
+                      ),
                     ),
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded,
-                          color: _ink, size: 20),
+                      icon: Icon(
+                        Icons.arrow_back_rounded,
+                        color: colors.onSurface,
+                        size: 20,
+                      ),
                       tooltip: translateAppText(
                         'Tutup',
                         appLanguageCode(context),
@@ -100,12 +109,12 @@ class BadgeUnlockedDialog extends StatelessWidget {
                     child: Text(
                       isUnlocked
                           ? (isNewUnlock
-                              ? 'Pencapaian Baru Anda'
-                              : 'Detail Pencapaian')
+                                ? 'Pencapaian Baru Anda'
+                                : 'Detail Pencapaian')
                           : 'Detail Lencana',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: _ink,
+                      style: TextStyle(
+                        color: colors.onSurface,
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -118,10 +127,16 @@ class BadgeUnlockedDialog extends StatelessWidget {
 
               // Badge Status Pill
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
-                  color: isUnlocked ? _paleBlue : const Color(0xFFF1F5F9),
+                  color: isUnlocked
+                      ? (isDarkMode ? colors.primaryContainer : _paleBlue)
+                      : isDarkMode
+                      ? colors.surfaceContainerHighest
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Row(
@@ -131,14 +146,18 @@ class BadgeUnlockedDialog extends StatelessWidget {
                       isUnlocked
                           ? Icons.auto_awesome_rounded
                           : Icons.lock_outline_rounded,
-                      color: isUnlocked ? _blue : const Color(0xFF64748B),
+                      color: isUnlocked
+                          ? (isDarkMode ? colors.onPrimaryContainer : _blue)
+                          : colors.onSurfaceVariant,
                       size: 14,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       isUnlocked ? 'LENCANA TERBUKA' : 'LENCANA TERKUNCI',
                       style: TextStyle(
-                        color: isUnlocked ? _blue : const Color(0xFF64748B),
+                        color: isUnlocked
+                            ? (isDarkMode ? colors.onPrimaryContainer : _blue)
+                            : colors.onSurfaceVariant,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
@@ -155,8 +174,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                     ? 'Latihan kecil. Pencapaian besar.'
                     : 'Tantangan Menanti!\nTerus Berlatih.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _ink,
+                style: TextStyle(
+                  color: colors.onSurface,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                   height: 1.25,
@@ -179,7 +198,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                         boxShadow: [
                           BoxShadow(
                             color: isUnlocked
-                                ? const Color(0xFF7D3EC0).withValues(alpha: 0.16)
+                                ? const Color(0xFF7D3EC0)
+                                      .withValues(alpha: 0.16)
                                 : const Color(0x0C0E2343),
                             blurRadius: 40,
                             spreadRadius: 8,
@@ -199,26 +219,38 @@ class BadgeUnlockedDialog extends StatelessWidget {
                       const Positioned(
                         top: 14,
                         right: 28,
-                        child: Icon(Icons.star_rounded,
-                            color: Color(0xFF9E6BE6), size: 18),
+                        child: Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFF9E6BE6),
+                          size: 18,
+                        ),
                       ),
                       const Positioned(
                         top: 48,
                         left: 20,
-                        child: Icon(Icons.star_rounded,
-                            color: Color(0xFFC7A8F5), size: 14),
+                        child: Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFFC7A8F5),
+                          size: 14,
+                        ),
                       ),
                       const Positioned(
                         bottom: 40,
                         right: 18,
-                        child: Icon(Icons.star_rounded,
-                            color: Color(0xFF9E6BE6), size: 14),
+                        child: Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFF9E6BE6),
+                          size: 14,
+                        ),
                       ),
                       const Positioned(
                         bottom: 60,
                         left: 12,
-                        child: Icon(Icons.star_rounded,
-                            color: Color(0xFF60A5FA), size: 12),
+                        child: Icon(
+                          Icons.star_rounded,
+                          color: Color(0xFF60A5FA),
+                          size: 12,
+                        ),
                       ),
                     ],
                   ],
@@ -249,8 +281,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
               Text(
                 badge.title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _ink,
+                style: TextStyle(
+                  color: colors.onSurface,
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -264,8 +296,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                 child: Text(
                   badge.description,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: _muted,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
                     fontSize: 14,
                     height: 1.45,
                   ),
@@ -279,10 +311,14 @@ class BadgeUnlockedDialog extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: isUnlocked
                           ? const Color(0xFFE8F8EE)
+                          : isDarkMode
+                          ? colors.surfaceContainerHighest
                           : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -317,8 +353,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                     isUnlocked
                         ? '${progress.unlockedCount} dari ${progress.totalBadgesCount} lencana diraih'
                         : badge.progressText(progress),
-                    style: const TextStyle(
-                      color: _muted,
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -333,9 +369,15 @@ class BadgeUnlockedDialog extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFD),
+                    color: isDarkMode
+                        ? colors.surfaceContainerLow
+                        : const Color(0xFFF8FAFD),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE8EDF5)),
+                    border: Border.all(
+                      color: isDarkMode
+                          ? colors.outlineVariant
+                          : const Color(0xFFE8EDF5),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -343,11 +385,16 @@ class BadgeUnlockedDialog extends StatelessWidget {
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: _paleBlue,
+                          color: isDarkMode
+                              ? colors.primaryContainer
+                              : _paleBlue,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.outlined_flag_rounded,
-                            color: _blue, size: 22),
+                        child: Icon(
+                          Icons.outlined_flag_rounded,
+                          color: isDarkMode ? colors.onPrimaryContainer : _blue,
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -356,8 +403,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                           children: [
                             Text(
                               'Target berikutnya: ${next.title}',
-                              style: const TextStyle(
-                                color: _ink,
+                              style: TextStyle(
+                                color: colors.onSurface,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -365,8 +412,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               'Kuasai seluruh 24 huruf · sisa ${24 - progress.practicedLetters.length} huruf!',
-                              style: const TextStyle(
-                                color: _muted,
+                              style: TextStyle(
+                                color: colors.onSurfaceVariant,
                                 fontSize: 12,
                               ),
                             ),
@@ -381,9 +428,15 @@ class BadgeUnlockedDialog extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFD),
+                    color: isDarkMode
+                        ? colors.surfaceContainerLow
+                        : const Color(0xFFF8FAFD),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE8EDF5)),
+                    border: Border.all(
+                      color: isDarkMode
+                          ? colors.outlineVariant
+                          : const Color(0xFFE8EDF5),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -391,21 +444,26 @@ class BadgeUnlockedDialog extends StatelessWidget {
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: _paleBlue,
+                          color: isDarkMode
+                              ? colors.primaryContainer
+                              : _paleBlue,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.track_changes_rounded,
-                            color: _blue, size: 22),
+                        child: Icon(
+                          Icons.track_changes_rounded,
+                          color: isDarkMode ? colors.onPrimaryContainer : _blue,
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Syarat Membuka Lencana',
                               style: TextStyle(
-                                color: _ink,
+                                color: colors.onSurface,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -413,8 +471,8 @@ class BadgeUnlockedDialog extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               badge.requirement,
-                              style: const TextStyle(
-                                color: _muted,
+                              style: TextStyle(
+                                color: colors.onSurfaceVariant,
                                 fontSize: 12,
                               ),
                             ),
@@ -466,8 +524,12 @@ class BadgeUnlockedDialog extends StatelessWidget {
                 height: 50,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _blue,
-                    side: const BorderSide(color: Color(0xFFE8EDF5)),
+                    foregroundColor: colors.primary,
+                    side: BorderSide(
+                      color: isDarkMode
+                          ? colors.outlineVariant
+                          : const Color(0xFFE8EDF5),
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),
                     ),
@@ -479,18 +541,13 @@ class BadgeUnlockedDialog extends StatelessWidget {
                     } else {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => const BadgesPage(),
-                        ),
+                        MaterialPageRoute(builder: (_) => const BadgesPage()),
                       );
                     }
                   },
                   child: const Text(
                     'Lihat lencana saya',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
