@@ -220,213 +220,206 @@ class _UploadScreenState extends State<UploadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF172642);
-    const muted = Color(0xFF7585A2);
+    final colors = Theme.of(context).colorScheme;
+    final ink = colors.onSurface;
     const blue = _modelSelectionBlue;
-    final lightTheme = ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: blue),
-      scaffoldBackgroundColor: const Color(0xFFF5F5F5),
-      fontFamily: 'Roboto',
-      useMaterial3: true,
-    );
-    return Theme(
-      data: lightTheme,
-      child: ColoredBox(
-        color: const Color(0xFFF5F5F5),
-        child: CustomScrollView(
-          key: const PageStorageKey('upload'),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Uji Gambar',
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                            ),
+    return ColoredBox(
+      color: colors.surface,
+      child: CustomScrollView(
+        key: const PageStorageKey('upload'),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Uji Gambar',
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
                           ),
                         ),
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEAF0FF),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.info_outline_rounded,
-                            color: blue,
-                            size: 22,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Pilih foto tangan untuk menguji deteksi abjad isyarat. Pastikan posisi jari jelas dan pencahayaan cukup.',
-                      style: TextStyle(color: Color(0xFF52627D), height: 1.5),
-                    ),
-                    const SizedBox(height: 18),
-                    _UploadActiveModelCard(
-                      model: _selectedModel.name,
-                      onTap: _isProcessing ? null : _showModelPicker,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _multipleImages
-                                  ? Colors.white
-                                  : blue,
-                              foregroundColor: _multipleImages
-                                  ? ink
-                                  : Colors.white,
-                              minimumSize: const Size(0, 52),
-                              side: BorderSide(
-                                color: _multipleImages
-                                    ? const Color(0xFFDCE4F1)
-                                    : Colors.transparent,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
-                            onPressed: _isProcessing
-                                ? null
-                                : () => setState(() => _multipleImages = false),
-                            icon: const Icon(Icons.image_outlined),
-                            label: const Text('Satu gambar'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: _multipleImages
-                                  ? blue
-                                  : Colors.white,
-                              foregroundColor: _multipleImages
-                                  ? Colors.white
-                                  : ink,
-                              minimumSize: const Size(0, 52),
-                              side: BorderSide(
-                                color: _multipleImages
-                                    ? Colors.transparent
-                                    : const Color(0xFFDCE4F1),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
-                            onPressed: _isProcessing
-                                ? null
-                                : () => setState(() => _multipleImages = true),
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text('Banyak gambar'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF8E9),
-                        border: Border.all(color: const Color(0xFFFFDF83)),
-                        borderRadius: BorderRadius.circular(17),
                       ),
-                      child: const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.lightbulb_rounded,
-                            color: Color(0xFFE7A514),
-                            size: 22,
-                          ),
-                          SizedBox(width: 11),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Tips hasil akurat',
-                                  style: TextStyle(
-                                    color: ink,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                SizedBox(height: 4),
-                                Text(
-                                  'Gunakan satu tangan dengan seluruh jari terlihat dan latar belakang sederhana.',
-                                  style: TextStyle(
-                                    color: muted,
-                                    fontSize: 12,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFEAF0FF),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.info_outline_rounded,
+                          color: blue,
+                          size: 22,
+                        ),
                       ),
-                    ),
-                    if (_isProcessing) ...[
-                      const SizedBox(height: 18),
-                      const LinearProgressIndicator(),
-                      const SizedBox(height: 8),
-                      Text('Memproses gambar ${_results.length + 1}...'),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pilih foto tangan untuk menguji deteksi abjad isyarat. Pastikan posisi jari jelas dan pencahayaan cukup.',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _UploadActiveModelCard(
+                    model: _selectedModel.name,
+                    onTap: _isProcessing ? null : _showModelPicker,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _multipleImages
+                                ? colors.surface
+                                : blue,
+                            foregroundColor: _multipleImages
+                                ? ink
+                                : Colors.white,
+                            minimumSize: const Size(0, 52),
+                            side: BorderSide(
+                              color: _multipleImages
+                                  ? colors.outlineVariant
+                                  : Colors.transparent,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                          ),
+                          onPressed: _isProcessing
+                              ? null
+                              : () => setState(() => _multipleImages = false),
+                          icon: const Icon(Icons.image_outlined),
+                          label: const Text('Satu gambar'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: _multipleImages
+                                ? blue
+                                : colors.surface,
+                            foregroundColor: _multipleImages
+                                ? Colors.white
+                                : ink,
+                            minimumSize: const Size(0, 52),
+                            side: BorderSide(
+                              color: _multipleImages
+                                  ? Colors.transparent
+                                  : colors.outlineVariant,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                          ),
+                          onPressed: _isProcessing
+                              ? null
+                              : () => setState(() => _multipleImages = true),
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Banyak gambar'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colors.secondaryContainer,
+                      border: Border.all(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lightbulb_rounded,
+                          color: Color(0xFFE7A514),
+                          size: 22,
+                        ),
+                        SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tips hasil akurat',
+                                style: TextStyle(
+                                  color: colors.onSecondaryContainer,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Gunakan satu tangan dengan seluruh jari terlihat dan latar belakang sederhana.',
+                                style: TextStyle(
+                                  color: colors.onSecondaryContainer,
+                                  fontSize: 12,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_isProcessing) ...[
+                    const SizedBox(height: 18),
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 8),
+                    Text('Memproses gambar ${_results.length + 1}...'),
                   ],
-                ),
+                ],
               ),
             ),
-            if (_results.isEmpty && !_isProcessing)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _EmptyUploadState(
-                  isProcessing: _isProcessing,
-                  multipleImages: _multipleImages,
-                  onTap: _isProcessing
-                      ? null
-                      : () => _pickAndClassify(_multipleImages),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                sliver: SliverList.list(
-                  children: [
-                    _UploadSummary(results: _results),
-                    const SizedBox(height: 14),
-                    _UploadActionButton(
-                      isProcessing: _isProcessing,
-                      multipleImages: _multipleImages,
-                      onTap: _isProcessing
-                          ? null
-                          : () => _pickAndClassify(_multipleImages),
-                    ),
-                    const SizedBox(height: 14),
-                    for (var index = 0; index < _results.length; index++) ...[
-                      _ResultCard(result: _results[index], index: index),
-                      if (index < _results.length - 1)
-                        const SizedBox(height: 12),
-                    ],
-                  ],
-                ),
+          ),
+          if (_results.isEmpty && !_isProcessing)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _EmptyUploadState(
+                isProcessing: _isProcessing,
+                multipleImages: _multipleImages,
+                onTap: _isProcessing
+                    ? null
+                    : () => _pickAndClassify(_multipleImages),
               ),
-          ],
-        ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              sliver: SliverList.list(
+                children: [
+                  _UploadSummary(results: _results),
+                  const SizedBox(height: 14),
+                  _UploadActionButton(
+                    isProcessing: _isProcessing,
+                    multipleImages: _multipleImages,
+                    onTap: _isProcessing
+                        ? null
+                        : () => _pickAndClassify(_multipleImages),
+                  ),
+                  const SizedBox(height: 14),
+                  for (var index = 0; index < _results.length; index++) ...[
+                    _ResultCard(result: _results[index], index: index),
+                    if (index < _results.length - 1) const SizedBox(height: 12),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

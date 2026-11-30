@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_language/main.dart';
 import 'package:sign_language/models/history_item.dart';
+import 'package:sign_language/pages/dictionary_page.dart';
+import 'package:sign_language/pages/home_page.dart';
 import 'package:sign_language/providers/history_provider.dart';
 import 'package:sign_language/screens/camera_screen.dart';
 import 'package:sign_language/services/database_helper.dart';
@@ -111,6 +113,36 @@ void main() {
     expect(_renderedText('Sign Language Guide'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString(languagePreferenceKey), 'en');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('theme switch applies dark mode and saves the selection', (
+    tester,
+  ) async {
+    await _showApp(tester);
+
+    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('theme-switch')));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    expect(
+      Theme.of(tester.element(find.byType(HomePage))).brightness,
+      Brightness.dark,
+    );
+
+    await tester.tap(find.text('Kamus Isyarat'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(DictionaryPage))).brightness,
+      Brightness.dark,
+    );
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool(themePreferenceKey), isTrue);
     expect(tester.takeException(), isNull);
   });
 

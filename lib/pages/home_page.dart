@@ -10,6 +10,8 @@ class HomePage extends StatelessWidget {
     required this.onUploadTap,
     required this.languageCode,
     required this.onLanguageChanged,
+    required this.isDarkMode,
+    required this.onThemeChanged,
     this.onOpenGuide,
   });
 
@@ -17,17 +19,19 @@ class HomePage extends StatelessWidget {
   final VoidCallback onUploadTap;
   final String languageCode;
   final ValueChanged<String> onLanguageChanged;
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
   final VoidCallback? onOpenGuide;
 
-  static const _ink = Color(0xFF172642);
-  static const _muted = Color(0xFF7585A2);
   static const _blue = Color(0xFF2864F0);
-  static const _paleBlue = Color(0xFFEAF0FF);
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
+      backgroundColor: colors.surface,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -37,6 +41,8 @@ class HomePage extends StatelessWidget {
               onOpenProgress: () => _openProgress(context),
               languageCode: languageCode,
               onLanguageChanged: onLanguageChanged,
+              isDarkMode: isDarkMode,
+              onThemeChanged: onThemeChanged,
             ),
             Expanded(
               child: ListView(
@@ -44,10 +50,10 @@ class HomePage extends StatelessWidget {
                 children: [
                   _WelcomeBanner(blue: _blue),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     'Mau mulai dari mana?',
                     style: TextStyle(
-                      color: _ink,
+                      color: ink,
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.4,
@@ -56,9 +62,9 @@ class HomePage extends StatelessWidget {
                   const SizedBox(height: 12),
                   _PrimaryAction(
                     onTap: () => onNavigate(1),
-                    ink: _ink,
+                    ink: ink,
                     blue: _blue,
-                    muted: _muted,
+                    muted: muted,
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -70,9 +76,9 @@ class HomePage extends StatelessWidget {
                           title: 'Kamus Isyarat',
                           subtitle: 'Temukan gerakan baru',
                           onTap: () => onNavigate(2),
-                          ink: _ink,
+                          ink: ink,
                           blue: _blue,
-                          muted: _muted,
+                          muted: muted,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -82,9 +88,9 @@ class HomePage extends StatelessWidget {
                           title: 'Riwayat Deteksi',
                           subtitle: 'Lihat deteksi sebelumnya',
                           onTap: () => onNavigate(3),
-                          ink: _ink,
+                          ink: ink,
                           blue: _blue,
-                          muted: _muted,
+                          muted: muted,
                         ),
                       ),
                     ],
@@ -92,9 +98,9 @@ class HomePage extends StatelessWidget {
                   const SizedBox(height: 12),
                   _ImageAction(
                     onTap: onUploadTap,
-                    ink: _ink,
+                    ink: ink,
                     blue: _blue,
-                    muted: _muted,
+                    muted: muted,
                   ),
                   const SizedBox(height: 12),
                   _GamificationAction(
@@ -106,16 +112,16 @@ class HomePage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    ink: _ink,
+                    ink: ink,
                     blue: _blue,
-                    muted: _muted,
+                    muted: muted,
                   ),
                   const SizedBox(height: 12),
                   _GuideAction(
                     onTap: () => _openGuide(context),
-                    ink: _ink,
+                    ink: ink,
                     blue: _blue,
-                    muted: _muted,
+                    muted: muted,
                   ),
                 ],
               ),
@@ -154,34 +160,39 @@ class _HomeHeader extends StatelessWidget {
     required this.onOpenProgress,
     required this.languageCode,
     required this.onLanguageChanged,
+    required this.isDarkMode,
+    required this.onThemeChanged,
   });
 
   final VoidCallback onOpenGuide;
   final VoidCallback onOpenProgress;
   final String languageCode;
   final ValueChanged<String> onLanguageChanged;
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE8EDF5))),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'LatihIsyarat',
                       style: TextStyle(
-                        color: HomePage._ink,
+                        color: colors.onSurface,
                         fontSize: 25,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.6,
@@ -190,7 +201,10 @@ class _HomeHeader extends StatelessWidget {
                     SizedBox(height: 3),
                     Text(
                       'Belajar isyarat, bangun koneksi.',
-                      style: TextStyle(color: HomePage._muted, fontSize: 14),
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -204,12 +218,12 @@ class _HomeHeader extends StatelessWidget {
                 icon: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: HomePage._paleBlue,
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.military_tech_rounded,
-                    color: HomePage._blue,
+                    color: colors.onPrimaryContainer,
                     size: 20,
                   ),
                 ),
@@ -220,12 +234,36 @@ class _HomeHeader extends StatelessWidget {
                 icon: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: HomePage._paleBlue,
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.help_outline_rounded,
-                    color: HomePage._blue,
+                    color: colors.onPrimaryContainer,
+                    size: 20,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('theme-switch'),
+                tooltip: translateAppText(
+                  isDarkMode
+                      ? 'Beralih ke tema terang'
+                      : 'Beralih ke tema gelap',
+                  languageCode,
+                ),
+                onPressed: () => onThemeChanged(!isDarkMode),
+                icon: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    isDarkMode
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_rounded,
+                    color: colors.onPrimaryContainer,
                     size: 20,
                   ),
                 ),
@@ -243,7 +281,7 @@ class _HomeHeader extends StatelessWidget {
                   style: TextStyle(
                     color: languageCode == 'id'
                         ? HomePage._blue
-                        : HomePage._muted,
+                        : colors.onSurfaceVariant,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -261,7 +299,7 @@ class _HomeHeader extends StatelessWidget {
                   style: TextStyle(
                     color: languageCode == 'en'
                         ? HomePage._blue
-                        : HomePage._muted,
+                        : colors.onSurfaceVariant,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -376,8 +414,9 @@ class _PrimaryAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -390,7 +429,7 @@ class _PrimaryAction extends StatelessWidget {
                 width: 54,
                 height: 54,
                 decoration: BoxDecoration(
-                  color: HomePage._paleBlue,
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Icon(
@@ -455,8 +494,9 @@ class _ShortcutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -511,8 +551,9 @@ class _ImageAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -525,7 +566,7 @@ class _ImageAction extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: HomePage._paleBlue,
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(
@@ -584,8 +625,9 @@ class _GuideAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -598,7 +640,7 @@ class _GuideAction extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: HomePage._paleBlue,
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(Icons.auto_stories_rounded, color: blue, size: 24),
@@ -653,8 +695,9 @@ class _GamificationAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -667,7 +710,7 @@ class _GamificationAction extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: HomePage._paleBlue,
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(Icons.military_tech_rounded, color: blue, size: 26),

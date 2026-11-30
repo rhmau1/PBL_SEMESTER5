@@ -33,23 +33,24 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final historyAsync = ref.watch(historyProvider);
     final items = historyAsync.valueOrNull ?? const <HistoryItem>[];
     final hasItems = items.isNotEmpty;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         elevation: 0,
         toolbarHeight: 88,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
+            Text(
               'Riwayat',
               style: TextStyle(
-                color: Color(0xFF172642),
+                color: colors.onSurface,
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
@@ -58,8 +59,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             const SizedBox(height: 3),
             Text(
               'Sesi latihan aktif · ${items.length} item',
-              style: const TextStyle(
-                color: Color(0xFF7585A2),
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
               ),
@@ -118,10 +119,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 child: Container(
                   padding: const EdgeInsets.all(26),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(26),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
@@ -133,7 +134,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       Text(
                         'Belum ada riwayat deteksi',
                         style: TextStyle(
-                          color: Color(0xFF172642),
+                          color: colors.onSurface,
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                         ),
@@ -142,7 +143,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       Text(
                         'Hasil yang disimpan akan muncul di sini.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF7585A2)),
+                        style: TextStyle(color: colors.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -274,7 +275,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: const Color(0xFFF4F7FC),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -311,8 +312,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     ),
                     onPressed: () => Navigator.pop(ctx),
                     style: IconButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF7585A2),
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      foregroundColor: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant,
                     ),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -563,8 +568,9 @@ class _HistoryFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: selected ? const Color(0xFF2864F0) : Colors.white,
+      color: selected ? colors.primary : colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(30),
       child: InkWell(
         onTap: onTap,
@@ -574,7 +580,7 @@ class _HistoryFilterChip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : const Color(0xFF7585A2),
+              color: selected ? colors.onPrimary : colors.onSurfaceVariant,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -592,6 +598,7 @@ class _FilteredHistoryEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final (title, description, icon) = switch (filter) {
       _HistoryFilter.all => (
         'Belum ada riwayat deteksi',
@@ -613,7 +620,7 @@ class _FilteredHistoryEmpty extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -623,8 +630,8 @@ class _FilteredHistoryEmpty extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF172642),
+            style: TextStyle(
+              color: colors.onSurface,
               fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
@@ -633,8 +640,8 @@ class _FilteredHistoryEmpty extends StatelessWidget {
           Text(
             description,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF7585A2),
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
               fontSize: 12,
               height: 1.4,
             ),
@@ -658,9 +665,10 @@ class _HistoryItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const blue = Color(0xFF2864F0);
-    const ink = Color(0xFF172642);
-    const muted = Color(0xFF7585A2);
+    final colors = Theme.of(context).colorScheme;
+    final blue = colors.primary;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
     final icon = switch (item.source) {
       'video' => Icons.videocam_outlined,
       'motion' => Icons.gesture,
@@ -682,7 +690,7 @@ class _HistoryItemTile extends StatelessWidget {
         return false;
       },
       child: Material(
-        color: Colors.white,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(22),
         child: InkWell(
           onTap: onOpen,
@@ -699,14 +707,14 @@ class _HistoryItemTile extends StatelessWidget {
                     height: 72,
                     child: item.imagePath == null
                         ? Container(
-                            color: const Color(0xFFEAF0FF),
+                            color: colors.primaryContainer,
                             child: Icon(icon, color: blue, size: 27),
                           )
                         : Image.file(
                             File(item.imagePath!),
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
-                              color: const Color(0xFFEAF0FF),
+                              color: colors.primaryContainer,
                               child: Icon(icon, color: blue, size: 27),
                             ),
                           ),
@@ -721,7 +729,7 @@ class _HistoryItemTile extends StatelessWidget {
                         item.gesture,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: ink,
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -732,7 +740,7 @@ class _HistoryItemTile extends StatelessWidget {
                         '${item.sourceLabel} · ${item.date} ${item.time}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(color: muted, fontSize: 12),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -740,7 +748,7 @@ class _HistoryItemTile extends StatelessWidget {
                         key: const ValueKey('history-model-label'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: blue,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -753,7 +761,7 @@ class _HistoryItemTile extends StatelessWidget {
                             : 'Deteksi diterima',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: muted, fontSize: 10),
+                        style: TextStyle(color: muted, fontSize: 10),
                       ),
                     ],
                   ),
