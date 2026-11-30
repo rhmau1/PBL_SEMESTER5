@@ -9,7 +9,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../widgets/camera_overlay_widgets.dart';
 import '../models/history_item.dart';
-import '../models/jz_clip_result.dart';
 import '../models/sign_prediction.dart';
 import '../services/camera_preview_size.dart';
 import '../services/sign_classifier.dart';
@@ -38,8 +37,8 @@ class CameraScreen extends StatefulWidget {
   final Future<void> Function(HistoryItem)? onResultSaved;
   final ValueChanged<bool>? onBusyChanged;
   final double topOverlayHeight;
-  final JzRecognitionService Function()? jzServiceFactory;
-  final StaticCameraPipeline Function()? staticPipelineFactory;
+  final SignModel selectedModel;
+  final ValueChanged<SignModel>? onModelChanged;
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -80,23 +79,6 @@ class _CameraScreenState extends State<CameraScreen>
   bool _appIsActive = true;
   int _cameraGeneration = 0;
   int _photoGeneration = 0;
-  late final JzRecognitionService _jz =
-      widget.jzServiceFactory?.call() ?? JzRecognitionService();
-  final Stopwatch _jzClock = Stopwatch();
-  bool _isJzStarting = false;
-  bool _isJzCapturing = false;
-  bool _isJzFinishing = false;
-  bool _isJzCancelling = false;
-  bool _awaitingStaticRelease = false;
-  String? _jzFeedback;
-  int _jzGeneration = 0;
-  int? _lastJzTimestamp;
-  Future<void>? _jzCancellation;
-  Future<void>? _jzFinishOperation;
-  Future<void>? _cameraDisposal;
-  Future<void>? _interruptedSessionSave;
-  HistoryItem? _pendingInterruptedHistory;
-  Timer? _jzLimitTimer;
   // Native camera resources belong to the app, even when navigation destroys
   // this State. A new screen must wait for the old controller's disposal.
   static Future<void>? _cameraLifecycleQueue;
@@ -218,13 +200,13 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
     _photoGeneration++;
-    unawaited(_disposeCamera());
     _photoPath = null;
     _photoPrediction = null;
     _photoHistorySaved = false;
     _savedVideoPath = null;
     _selectedTarget = '';
     _resetRecognitionState(clearFreeResults: true, clearTargetResults: true);
+    unawaited(_disposeCamera());
     if (widget.cameraEnabled && _appIsActive) {
       unawaited(_initializeCameras());
     } else {
@@ -333,9 +315,6 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _switchCamera() async {
     if (_cameras.length < 2 ||
         _isSessionActive ||
-        _isJzStarting ||
-        _isJzFinishing ||
-        _isJzCancelling ||
         _isTargetAnalysisStarting ||
         _isInitializing ||
         _isStartingSession ||
@@ -405,15 +384,7 @@ class _CameraScreenState extends State<CameraScreen>
     setState(() => _isStartingSession = true);
     widget.onBusyChanged?.call(true);
     try {
-      final pendingInterruptedSave = _interruptedSessionSave;
-      if (pendingInterruptedSave != null) {
-        await pendingInterruptedSave;
-      }
-      if (!mounted || !_appIsActive) return;
-      // A failed database write must be retried before a new session clears
-      // the accepted letters from the interrupted one.
-      await _saveInterruptedSession();
-      if (!await _initializeStaticPipeline()) return;
+      await SignClassifier.instance.initialize(model: _selectedModel);
       if (!_isCurrentCameraRequest(cameraGeneration) ||
           !identical(controller, _controller)) {
         return;
@@ -451,21 +422,11 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _handleTargetChanged(String target) async {
     if (widget.photoMode ||
-        _isTargetAnalysisStarting ||
-        _isJzCancelling ||
         _isSessionActive ||
         _isStartingSession ||
         _isEndingSession ||
         target == _selectedTarget) {
       return;
-    }
-
-    await _cancelJz();
-    if (!mounted || !_appIsActive) return;
-    if (_isJzTarget || target == 'J' || target == 'Z') {
-      await _stopTargetImageStream();
-      if (!mounted) return;
-      _isTargetAnalysisActive = false;
     }
 
     if (target.isEmpty) {
@@ -503,7 +464,6 @@ class _CameraScreenState extends State<CameraScreen>
     final controller = _controller;
     if (widget.photoMode ||
         _selectedTarget.isEmpty ||
-        _isJzTarget ||
         _isSessionActive ||
         _isTargetAnalysisStarting ||
         controller == null ||
@@ -522,7 +482,7 @@ class _CameraScreenState extends State<CameraScreen>
       _isTargetAnalysisStarting = true;
     }
     try {
-      if (!await _initializeStaticPipeline()) return;
+      await SignClassifier.instance.initialize(model: _selectedModel);
       if (!mounted ||
           !_appIsActive ||
           !identical(controller, _controller) ||
@@ -566,264 +526,6 @@ class _CameraScreenState extends State<CameraScreen>
     } catch (error) {
       if (mounted) _showMessage('Deteksi otomatis gagal dihentikan: $error');
     }
-  }
-
-  void _resetTargetResults() {
-    if (_selectedTarget.isEmpty) return;
-    setState(() => _resetRecognitionState(clearTargetResults: true));
-  }
-
-  Future<void> _startJzGesture() async {
-    final controller = _controller;
-    if (_isJzBusy ||
-        widget.photoMode ||
-        (!_isJzTarget && !_isSessionActive) ||
-        _isStartingSession ||
-        _isEndingSession ||
-        controller == null ||
-        !controller.value.isInitialized) {
-      return;
-    }
-    final generation = ++_jzGeneration;
-    final cameraGeneration = _cameraGeneration;
-    setState(() {
-      _isJzStarting = true;
-      _jzFeedback = 'Menyiapkan pembacaan gerakan...';
-      _latestTargetPrediction = null;
-      _latestTargetConfidence = null;
-      _analysisGeneration++;
-      _candidateLabel = null;
-      _candidateCount = 0;
-      _handDetected = false;
-    });
-    widget.onBusyChanged?.call(true);
-    try {
-      await _jz.startClip().timeout(_jzOperationTimeout);
-      if (!_isCurrentCameraRequest(cameraGeneration) ||
-          generation != _jzGeneration ||
-          !identical(controller, _controller)) {
-        return;
-      }
-      _jzClock
-        ..reset()
-        ..start();
-      _lastJzTimestamp = null;
-      setState(() {
-        _isJzCapturing = true;
-        _isTargetAnalysisActive = _isJzTarget;
-        _jzFeedback =
-            'Lakukan satu gerakan lengkap, lalu tekan Selesai gerakan.';
-      });
-      if (_isJzTarget) {
-        await _queueCameraLifecycle(() async {
-          if (!_isCurrentCameraRequest(cameraGeneration) ||
-              generation != _jzGeneration) {
-            return;
-          }
-          if (!controller.value.isStreamingImages) {
-            await controller.startImageStream(_onCameraFrame);
-            await _refreshPreviewSize(controller);
-          }
-        });
-      }
-      if (generation != _jzGeneration) return;
-      setState(() => _isJzStarting = false);
-      // A single gesture must not grow into an unbounded multi-letter video.
-      _jzLimitTimer = Timer(const Duration(seconds: 10), () {
-        unawaited(_abortJz('Gerakan terlalu lama. Ulangi satu gerakan J/Z.'));
-      });
-    } catch (error) {
-      if (generation == _jzGeneration) {
-        await _abortJz('Gerakan tidak dapat dimulai: $error');
-      }
-    }
-  }
-
-  Future<void> _sendJzFrame(
-    CameraImage image,
-    int timestamp,
-    int rotation,
-    int generation,
-  ) async {
-    try {
-      final receipt = await _jz.addCameraFrame(
-        image,
-        timestampMs: timestamp,
-        rotationDegrees: rotation,
-      );
-      if (!mounted || generation != _jzGeneration || !_isJzCapturing) return;
-      if (receipt.handDetected case final detected?) {
-        if (_handDetected != detected) setState(() => _handDetected = detected);
-      }
-    } catch (error) {
-      if (generation == _jzGeneration && _isJzCapturing) {
-        await _abortJz('Gerakan terhenti: $error');
-      }
-    }
-  }
-
-  Future<void> _finishJzGesture() {
-    if (_jzFinishOperation case final pending?) return pending;
-    if (!_isJzCapturing) return Future<void>.value();
-    late final Future<void> operation;
-    operation = _completeJzGesture().whenComplete(() {
-      if (identical(_jzFinishOperation, operation)) _jzFinishOperation = null;
-    });
-    _jzFinishOperation = operation;
-    return operation;
-  }
-
-  Future<void> _completeJzGesture() async {
-    final generation = _jzGeneration;
-    final target = _selectedTarget;
-    final inFreeSession = _isSessionActive;
-    _jzLimitTimer?.cancel();
-    _jzClock.stop();
-    setState(() {
-      _isJzCapturing = false;
-      _isJzFinishing = true;
-      _jzFeedback = 'Sedang membaca gerakan...';
-    });
-    try {
-      final result = await _jz.finishClip().timeout(_jzOperationTimeout);
-      if (!mounted || generation != _jzGeneration) return;
-      final letter = result.letter;
-      setState(() {
-        _latestTargetPrediction = letter;
-        _latestTargetConfidence = letter == null
-            ? null
-            : result.prediction!.confidence;
-        if (letter != null) {
-          if (inFreeSession) {
-            _sessionLetters.add(letter);
-            _sessionConfidences.add(result.prediction!.confidence);
-          } else {
-            _validationPredictions.add(letter);
-          }
-        }
-        _jzFeedback = letter != null
-            ? inFreeSession
-                  ? 'Gerakan diterima. Turunkan tangan sebelum huruf berikutnya.'
-                  : letter == target
-                  ? 'Benar: terdeteksi $letter. Hasil gerakan diterima.'
-                  : 'Belum tepat: terdeteksi $letter, target $target.'
-            : switch (result.status) {
-                JzClipStatus.rejected =>
-                  result.message ?? 'Tangan kurang terlihat. Ulangi gerakan.',
-                JzClipStatus.other =>
-                  'Gerakan belum dikenali sebagai J/Z. Silakan ulangi.',
-                _ => 'Model belum yakin. Ulangi satu gerakan lengkap.',
-              };
-      });
-      // A target is a comparison, never a replacement for the predicted letter.
-      if (letter != null && !inFreeSession) {
-        try {
-          await widget.onResultSaved?.call(
-            HistoryItem.fromDetection(
-              gesture: letter,
-              confidence: result.prediction!.confidence,
-              source: 'motion',
-            ),
-          );
-        } catch (error) {
-          _showMessage(
-            'Hasil gerakan tampil, tetapi riwayat gagal disimpan: $error',
-          );
-        }
-      }
-    } catch (error) {
-      if (mounted && generation == _jzGeneration) {
-        if (error is TimeoutException) {
-          await _abortJz(
-            'Pembacaan gerakan terlalu lama. Silakan ulangi.',
-            waitForFinish: false,
-          );
-        } else {
-          setState(
-            () => _jzFeedback = 'Gerakan gagal diproses. Silakan ulangi.',
-          );
-          _showMessage('Pembacaan gerakan gagal: $error');
-        }
-      }
-    } finally {
-      if (generation == _jzGeneration) {
-        if (!inFreeSession) await _stopTargetImageStream();
-        if (generation == _jzGeneration) {
-          _isJzFinishing = false;
-          _isTargetAnalysisActive = false;
-          _resetAfterMotion(inFreeSession);
-          if (mounted) {
-            setState(() {});
-            if (!inFreeSession) widget.onBusyChanged?.call(false);
-          }
-        }
-      }
-    }
-  }
-
-  void _resetAfterMotion(bool inFreeSession) {
-    _analysisGeneration++;
-    _candidateLabel = null;
-    _candidateCount = 0;
-    _lastCommittedLabel = null;
-    _releaseFrameCount = 0;
-    _lastHandSeenAt = null;
-    _latestHandLandmarks = null;
-    _lastHandDetectionAt = null;
-    _isHandDetectionPending = false;
-    _handDetected = false;
-    _awaitingStaticRelease = inFreeSession;
-  }
-
-  Future<void> _abortJz(String message, {bool waitForFinish = true}) async {
-    final generation = _jzGeneration;
-    await _cancelJz(waitForFinish: waitForFinish);
-    if (!mounted || _jzGeneration != generation + 1) return;
-    setState(() => _jzFeedback = message);
-  }
-
-  Future<void> _cancelJz({bool waitForFinish = true}) {
-    if (_jzCancellation case final pending?) return pending;
-    if (!_isJzBusy) return Future<void>.value();
-    _jzGeneration++;
-    _jzLimitTimer?.cancel();
-    _jzClock.stop();
-    _isJzStarting = false;
-    _isJzCapturing = false;
-    _isJzFinishing = false;
-    _isJzCancelling = true;
-    final inFreeSession = _isSessionActive;
-    late final Future<void> operation;
-    operation =
-        () async {
-          try {
-            await _jz.cancelClip().timeout(_jzCancellationTimeout);
-            // Let an interrupted frontend completion unwind before accepting
-            // the next clip. Its result has already been invalidated above.
-            final pendingFinish = _jzFinishOperation;
-            if (waitForFinish && pendingFinish != null) {
-              await pendingFinish.timeout(_jzCancellationTimeout);
-            }
-          } catch (error) {
-            _showMessage('Pembacaan gerakan gagal dibatalkan: $error');
-          } finally {
-            if (!inFreeSession) await _stopTargetImageStream();
-            _isJzCancelling = false;
-            if (!inFreeSession) _isTargetAnalysisActive = false;
-            _resetAfterMotion(inFreeSession);
-            _jzFeedback = inFreeSession
-                ? 'Gerakan dibatalkan. Turunkan tangan sebelum melanjutkan.'
-                : 'Gerakan dibatalkan. Tekan Mulai gerakan untuk mengulang.';
-            if (mounted) {
-              setState(() {});
-              if (!inFreeSession) widget.onBusyChanged?.call(false);
-            }
-          }
-        }().whenComplete(() {
-          if (identical(_jzCancellation, operation)) _jzCancellation = null;
-        });
-    _jzCancellation = operation;
-    return operation;
   }
 
   void _resetRecognitionState({
@@ -959,6 +661,7 @@ class _CameraScreenState extends State<CameraScreen>
     // Freeze accepted letters immediately. In-flight inference cannot append
     // a letter after Stop or create a second history record.
     setState(() {
+      _isEndingSession = true;
       _isSessionActive = false;
       _recognitionGeneration++;
     });
@@ -1199,9 +902,6 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _disposeCamera() async {
-    final pendingDisposal = _cameraDisposal;
-    if (pendingDisposal != null) return pendingDisposal;
-    final previousSave = _interruptedSessionSave;
     _cameraGeneration++;
     _resetRecognitionState();
     _isSessionActive = false;
@@ -1209,7 +909,7 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       await _queueCameraLifecycle(_releaseCamera);
     } catch (error) {
-      if (mounted) _showMessage('Penutupan sesi belum selesai: $error');
+      if (mounted) _showMessage('Kamera gagal ditutup: $error');
     }
     if (mounted &&
         !_isStartingSession &&
@@ -1222,10 +922,8 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _releaseCamera() async {
-    await _cancelJz();
     final controller = _controller;
     _controller = null;
-    if (mounted) setState(() {});
     _isSessionActive = false;
     _isTargetAnalysisActive = false;
     _isTargetAnalysisStarting = false;
@@ -1241,15 +939,6 @@ class _CameraScreenState extends State<CameraScreen>
       if (mounted) _showMessage('Kamera dihentikan: $error');
     } finally {
       await controller.dispose();
-    }
-  }
-
-  Future<void> _saveInterruptedSession() async {
-    final history = _pendingInterruptedHistory;
-    if (history == null) return;
-    await widget.onResultSaved?.call(history);
-    if (identical(history, _pendingInterruptedHistory)) {
-      _pendingInterruptedHistory = null;
     }
   }
 
@@ -1338,9 +1027,9 @@ class _CameraScreenState extends State<CameraScreen>
               16,
               MediaQuery.paddingOf(context).top + widget.topOverlayHeight + 12,
               16,
-              MediaQuery.sizeOf(context).height < 700 ? 88 : 102,
+              16,
             ),
-            child: _ScrollableCameraControls(
+            child: Column(
               children: [
                 if (showSetupControls) ...[
                   Container(
@@ -1421,9 +1110,7 @@ class _CameraScreenState extends State<CameraScreen>
                   key: const ValueKey('camera-primary-action'),
                   width: double.infinity,
                   height: 52,
-                  child: _isJzTarget
-                      ? _buildJzControl()
-                      : isTargetMode
+                  child: _isSessionActive || _isEndingSession
                       ? FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFFC83B31),
@@ -1442,10 +1129,13 @@ class _CameraScreenState extends State<CameraScreen>
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFFC83B31),
                             foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(17),
+                            ),
                           ),
-                          onPressed: _isEndingSession || _isJzStarting
+                          onPressed: _isTargetAnalysisStarting
                               ? null
-                              : _endSession,
+                              : () => unawaited(_handleTargetChanged('')),
                           icon: const Icon(Icons.stop_circle_rounded),
                           label: Text(
                             _isTargetAnalysisStarting
@@ -1541,7 +1231,7 @@ class _CameraScreenState extends State<CameraScreen>
               16,
               MediaQuery.paddingOf(context).top + widget.topOverlayHeight + 12,
               16,
-              MediaQuery.sizeOf(context).height < 700 ? 88 : 102,
+              16,
             ),
             child: Column(
               children: [
@@ -1768,51 +1458,12 @@ class _CameraScreenState extends State<CameraScreen>
                 _isSessionActive ||
                     _isTargetAnalysisStarting ||
                     _isStartingSession ||
-                    _isEndingSession ||
-                    _isJzStarting ||
-                    _isJzFinishing ||
-                    _isJzCancelling
+                    _isEndingSession
                 ? null
                 : (value) => unawaited(_handleTargetChanged(value ?? '')),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildJzControl() {
-    final blocked =
-        _isJzStarting ||
-        _isInitializing ||
-        _isTargetAnalysisStarting ||
-        _isJzFinishing ||
-        _isJzCancelling ||
-        _isEndingSession ||
-        !(_controller?.value.isInitialized ?? false);
-    final label = _isJzStarting
-        ? 'Menyiapkan gerakan...'
-        : _isJzFinishing
-        ? 'Membaca gerakan...'
-        : _isJzCancelling
-        ? 'Membatalkan gerakan...'
-        : _isJzCapturing
-        ? 'Selesai gerakan'
-        : _isJzTarget
-        ? 'Mulai gerakan $_selectedTarget'
-        : 'Mulai J/Z';
-    return FilledButton.icon(
-      key: const ValueKey('jz-gesture-control'),
-      style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xFFFFF1D6),
-        foregroundColor: const Color(0xFF92610A),
-      ),
-      onPressed: blocked
-          ? null
-          : _isJzCapturing
-          ? _finishJzGesture
-          : _startJzGesture,
-      icon: Icon(_isJzCapturing ? Icons.stop_circle_rounded : Icons.gesture),
-      label: Text(label),
     );
   }
 
