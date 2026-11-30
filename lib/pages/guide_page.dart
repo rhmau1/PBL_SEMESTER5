@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 class GuidePage extends StatelessWidget {
   const GuidePage({super.key, this.onNavigate});
@@ -33,7 +33,7 @@ class GuidePage extends StatelessWidget {
         leading: Navigator.canPop(context)
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded, color: _ink),
-                tooltip: 'Kembali',
+                tooltip: translateAppText('Kembali', appLanguageCode(context)),
                 onPressed: () => Navigator.pop(context),
               )
             : null,

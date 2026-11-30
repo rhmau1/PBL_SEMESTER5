@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:sign_language/widgets/localized_material.dart';
 
 import '../models/badge_item.dart';
 import '../models/gamification_progress.dart';
@@ -90,7 +90,10 @@ class BadgeUnlockedDialog extends StatelessWidget {
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.arrow_back_rounded,
                           color: _ink, size: 20),
-                      tooltip: 'Tutup',
+                      tooltip: translateAppText(
+                        'Tutup',
+                        appLanguageCode(context),
+                      ),
                     ),
                   ),
                   Expanded(

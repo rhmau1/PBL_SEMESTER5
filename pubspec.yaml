@@ -30,6 +30,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # CameraX native preview bridge follows these pinned backend APIs.
   camera: ^0.12.1
