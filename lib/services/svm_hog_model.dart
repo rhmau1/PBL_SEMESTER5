@@ -76,6 +76,7 @@ class SvmHogModel {
   static const multimodalFeatureCount = 1815;
   // 1815 (HOG + LBP + Hu + Contour) + 52 (MediaPipe Landmarks)
   static const hybridFeatureCount = 1867;
+  static const minimumUploadScoreGap = 0.5;
 
   late final int _featureCount;
   late final double _gamma;
@@ -89,10 +90,30 @@ class SvmHogModel {
 
   ({String label, List<double> scores, bool accepted}) predictCropsWithLandmarks(
     List<Uint8List> crops,
-    List<({double x, double y})> landmarks,
-  ) {
-    final tight = predict(extractHybridFeatures(crops.first, landmarks));
-    final wide = predict(extractHybridFeatures(crops.last, landmarks));
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+    bool refineUpload = false,
+  }) {
+    ({String label, List<double> scores}) predictCrop(Uint8List pixels) => predict(
+      extractHybridFeatures(
+        pixels,
+        landmarks,
+        imageAspectRatio: imageAspectRatio,
+      ),
+    );
+    final tight = predictCrop(crops.first);
+    final wide = predictCrop(crops.last);
+    if (refineUpload) {
+      if (tight.label == wide.label) return _uploadDecision(tight, wide);
+
+      final adjustedTight = stretchUploadContrast(crops.first);
+      final adjustedWide = stretchUploadContrast(crops.last);
+      final retried = _uploadDecision(
+        identical(adjustedTight, crops.first) ? tight : predictCrop(adjustedTight),
+        identical(adjustedWide, crops.last) ? wide : predictCrop(adjustedWide),
+      );
+      if (retried.accepted) return retried;
+    }
     return (
       label: tight.label,
       scores: tight.scores,
@@ -100,13 +121,64 @@ class SvmHogModel {
     );
   }
 
+  ({String label, List<double> scores, bool accepted}) _uploadDecision(
+    ({String label, List<double> scores}) tight,
+    ({String label, List<double> scores}) wide,
+  ) {
+    final scores = List<double>.generate(
+      _labels.length,
+      (i) => (tight.scores[i] + wide.scores[i]) / 2,
+    );
+    final index = _labels.indexOf(tight.label);
+    var runnerUp = double.negativeInfinity;
+    for (var i = 0; i < scores.length; i++) {
+      if (i != index) runnerUp = math.max(runnerUp, scores[i]);
+    }
+    return (
+      label: tight.label,
+      scores: scores,
+      accepted:
+          tight.label == wide.label &&
+          scores[index] - runnerUp >= minimumUploadScoreGap,
+    );
+  }
+
+  static Uint8List stretchUploadContrast(Uint8List pixels) {
+    final histogram = List<int>.filled(256, 0);
+    for (final pixel in pixels) {
+      histogram[pixel]++;
+    }
+
+    int percentile(double fraction) {
+      final rank = (pixels.length * fraction).floor();
+      var cumulative = 0;
+      for (var value = 0; value < histogram.length; value++) {
+        cumulative += histogram[value];
+        if (cumulative > rank) return value;
+      }
+      return 255;
+    }
+
+    final low = percentile(0.05);
+    final high = percentile(0.95);
+    if (high - low < 32 || (low == 0 && high == 255)) return pixels;
+    return Uint8List.fromList([
+      for (final pixel in pixels)
+        ((pixel - low) * 255 / (high - low)).round().clamp(0, 255),
+    ]);
+  }
+
   /// Hybrid 1867-dim vector: 1815 multimodal image/contour features + 52 MediaPipe landmark features.
   static Float32List extractHybridFeatures(
     Uint8List pixels,
-    List<({double x, double y})> landmarks,
-  ) {
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) {
     final mm = multimodalFeatures(pixels);
-    final lm = extractLandmarkFeatures(landmarks);
+    final lm = extractLandmarkFeatures(
+      landmarks,
+      imageAspectRatio: imageAspectRatio,
+    );
     final out = Float32List(hybridFeatureCount);
     out.setRange(0, mm.length, mm);
     out.setRange(mm.length, hybridFeatureCount, lm);
@@ -123,8 +195,9 @@ class SvmHogModel {
 
   /// 52-dim MediaPipe 21-landmark geometric features (42 normalized x,y + 10 distances).
   static Float32List extractLandmarkFeatures(
-    List<({double x, double y})> landmarks,
-  ) {
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) {
     if (landmarks.length != 21) {
       throw ArgumentError.value(landmarks.length, 'landmarks.length');
     }
@@ -134,7 +207,9 @@ class SvmHogModel {
     final shiftedY = List<double>.filled(21, 0.0);
     var scale = 0.0;
     for (var i = 0; i < 21; i++) {
-      final dx = landmarks[i].x - wx;
+      // MediaPipe normalizes x by width and y by height. Use the same unit
+      // on both axes before computing distances for a non-square photo.
+      final dx = (landmarks[i].x - wx) * imageAspectRatio;
       final dy = landmarks[i].y - wy;
       shiftedX[i] = dx;
       shiftedY[i] = dy;

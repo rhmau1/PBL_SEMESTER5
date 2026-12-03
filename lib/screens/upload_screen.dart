@@ -38,6 +38,7 @@ class _UploadScreenState extends State<UploadScreen> {
   final _picker = ImagePicker();
   final _results = <_UploadResult>[];
   bool _isProcessing = false;
+  int? _replacingIndex;
   bool _multipleImages = false;
   late SignModel _selectedModel = widget.selectedModel;
 
@@ -152,60 +153,67 @@ class _UploadScreenState extends State<UploadScreen> {
     );
   }
 
-  Future<void> _pickAndClassify(bool multiple) async {
+  Future<_UploadResult> _classifyResult(XFile file, SignModel model) async {
+    var path = file.path;
+    SignPrediction prediction;
+    try {
+      prediction =
+          await (widget.classifyFile ??
+              (path) => SignClassifier.instance.classifyUploadFile(
+                path,
+                model: model,
+              ))(path);
+    } catch (failure) {
+      return _UploadResult(path: path, error: '$failure');
+    }
+
+    String? historyError;
+    if (mounted && prediction.accepted && widget.onResultSaved != null) {
+      try {
+        path = await (widget.saveImage ?? _saveImage)(file);
+        if (mounted) {
+          await widget.onResultSaved!(
+            HistoryItem.fromDetection(
+              gesture: prediction.label,
+              confidence: prediction.confidence,
+              source: 'upload',
+              modelId: model.id,
+              imagePath: path,
+            ),
+          );
+        }
+      } catch (failure) {
+        historyError = 'Riwayat belum tersimpan: $failure';
+      }
+    }
+    return _UploadResult(
+      path: path,
+      prediction: prediction,
+      historyError: historyError,
+    );
+  }
+
+  Future<void> _pickAndClassify(bool multiple, {int? replaceIndex}) async {
     if (_isProcessing) return;
+    final model = _selectedModel;
     _setBusy(true);
     try {
       final files = await (widget.pickFiles ?? _pickFiles)(multiple);
       if (!mounted || files.isEmpty) return;
+
+      if (replaceIndex != null) {
+        setState(() => _replacingIndex = replaceIndex);
+        final result = await _classifyResult(files.first, model);
+        if (mounted) setState(() => _results[replaceIndex] = result);
+        return;
+      }
+
       setState(_results.clear);
       for (final file in files) {
         if (!mounted) return;
-        String path = file.path;
-        SignPrediction? prediction;
-        String? error;
-        String? historyError;
-        try {
-          prediction =
-              await (widget.classifyFile ??
-                  (path) => SignClassifier.instance.classifyUploadFile(
-                    path,
-                    model: _selectedModel,
-                  ))(path);
-        } catch (failure) {
-          error = '$failure';
-        }
+        final result = await _classifyResult(file, model);
         if (!mounted) return;
-        if (prediction != null &&
-            prediction.accepted &&
-            widget.onResultSaved != null) {
-          try {
-            path = await (widget.saveImage ?? _saveImage)(file);
-            if (!mounted) return;
-            await widget.onResultSaved!(
-              HistoryItem.fromDetection(
-                gesture: prediction.label,
-                confidence: prediction.confidence,
-                source: 'upload',
-                modelId: _selectedModel.id,
-                imagePath: path,
-              ),
-            );
-          } catch (failure) {
-            historyError = 'Riwayat belum tersimpan: $failure';
-          }
-        }
-        if (!mounted) return;
-        setState(
-          () => _results.add(
-            _UploadResult(
-              path: path,
-              prediction: prediction,
-              error: error,
-              historyError: historyError,
-            ),
-          ),
-        );
+        setState(() => _results.add(result));
       }
     } catch (failure) {
       if (mounted) {
@@ -214,6 +222,7 @@ class _UploadScreenState extends State<UploadScreen> {
         );
       }
     } finally {
+      _replacingIndex = null;
       if (mounted) _setBusy(false);
     }
   }
@@ -368,7 +377,7 @@ class _UploadScreenState extends State<UploadScreen> {
                                 ),
                                 SizedBox(height: 4),
                                 Text(
-                                  'Gunakan satu tangan dengan seluruh jari terlihat dan latar belakang sederhana.',
+                                  'Jauhkan tangan dari wajah dan badan. Tampilkan semua jari dengan cahaya merata.',
                                   style: TextStyle(
                                     color: muted,
                                     fontSize: 12,
@@ -381,7 +390,7 @@ class _UploadScreenState extends State<UploadScreen> {
                         ],
                       ),
                     ),
-                    if (_isProcessing) ...[
+                    if (_isProcessing && _replacingIndex == null) ...[
                       const SizedBox(height: 18),
                       const LinearProgressIndicator(),
                       const SizedBox(height: 8),
@@ -418,7 +427,15 @@ class _UploadScreenState extends State<UploadScreen> {
                     ),
                     const SizedBox(height: 14),
                     for (var index = 0; index < _results.length; index++) ...[
-                      _ResultCard(result: _results[index], index: index),
+                      _ResultCard(
+                        result: _results[index],
+                        index: index,
+                        isReplacing: _replacingIndex == index,
+                        onReplace: _isProcessing || _results[index].accepted
+                            ? null
+                            : () =>
+                                  _pickAndClassify(false, replaceIndex: index),
+                      ),
                       if (index < _results.length - 1)
                         const SizedBox(height: 12),
                     ],
@@ -621,9 +638,16 @@ class _UploadSummary extends StatelessWidget {
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.result, required this.index});
+  const _ResultCard({
+    required this.result,
+    required this.index,
+    required this.isReplacing,
+    this.onReplace,
+  });
   final _UploadResult result;
   final int index;
+  final bool isReplacing;
+  final VoidCallback? onReplace;
 
   @override
   Widget build(BuildContext context) {
@@ -728,7 +752,7 @@ class _ResultCard extends StatelessWidget {
                             ? 'Keyakinan ${prediction.confidenceText}'
                             : accepted
                             ? 'Prediksi crop sepakat'
-                            : 'Prediksi crop berbeda',
+                            : 'Prediksi belum cukup kuat',
                         style: TextStyle(
                           color: accepted
                               ? const Color(0xFF00A879)
@@ -767,27 +791,22 @@ class _ResultCard extends StatelessWidget {
               ),
             ],
           ),
-          if (prediction == null) ...[
+          if (!accepted) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DD),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: const Text(
-                  'Perlu foto lebih jelas',
-                  style: TextStyle(
-                    color: Color(0xFFAE7010),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              child: const Text(
+                'Ambil ulang foto dengan seluruh jari terlihat, lalu pilih foto barunya.',
+                style: TextStyle(color: Color(0xFFAE7010), fontSize: 12),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: ValueKey('upload-replace-$index'),
+                onPressed: onReplace,
+                icon: const Icon(Icons.image_outlined),
+                label: Text(isReplacing ? 'Memproses foto...' : 'Ganti foto'),
               ),
             ),
           ],

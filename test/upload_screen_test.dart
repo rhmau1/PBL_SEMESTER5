@@ -98,6 +98,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('Tangan tidak terdeteksi'), findsOneWidget);
+    expect(find.byKey(const ValueKey('upload-replace-0')), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('upload-letters'))).data,
       'C',
@@ -122,8 +123,8 @@ void main() {
             },
             classifyFile: (path) async => switch (path) {
               'a.png' => prediction('A', 0.95),
-              'b.png' => prediction('B', 0.55),
-              _ => prediction('C', 0.91),
+              'b.png' => prediction('B', 0.49),
+              _ => prediction('C', 0.50),
             },
             saveImage: (file) async => 'saved/${file.path}',
             onResultSaved: (item) async => saved.add(item),
@@ -153,6 +154,74 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('mengganti satu foto ragu tanpa mengulang batch', (tester) async {
+    final saved = <HistoryItem>[];
+    final classified = <String>[];
+    final pickerModes = <bool>[];
+    final selections = <List<XFile>>[
+      [XFile('a.png'), XFile('b.png'), XFile('c.png')],
+      [],
+      [XFile('b_baru.png')],
+    ];
+    await tester.pumpWidget(
+      host(
+        UploadScreen(
+          pickFiles: (multiple) async {
+            pickerModes.add(multiple);
+            return selections.removeAt(0);
+          },
+          classifyFile: (path) async {
+            classified.add(path);
+            return switch (path) {
+              'a.png' => prediction('A', .95),
+              'b.png' => prediction('B', .49),
+              'b_baru.png' => prediction('B', .95),
+              _ => prediction('C', .95),
+            };
+          },
+          saveImage: (file) async => 'saved/${file.path}',
+          onResultSaved: (item) async => saved.add(item),
+        ),
+      ),
+    );
+    expect(find.textContaining('dari wajah dan badan'), findsOneWidget);
+    await tester.tap(find.text('Banyak gambar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih banyak gambar'));
+    await tester.pumpAndSettle();
+
+    const summaryKey = ValueKey('upload-letters');
+    final replace = find.byKey(const ValueKey('upload-replace-1'));
+    await tester.scrollUntilVisible(
+      replace.hitTestable(),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(replace);
+    await tester.pumpAndSettle();
+    expect(find.text('Belum yakin (B)'), findsOneWidget);
+    expect(saved.map((item) => item.gesture), ['A', 'C']);
+    expect(classified, ['a.png', 'b.png', 'c.png']);
+
+    await tester.tap(replace);
+    await tester.pumpAndSettle();
+    expect(replace, findsNothing);
+    expect(classified, ['a.png', 'b.png', 'c.png', 'b_baru.png']);
+    expect(pickerModes, [true, false, false]);
+    expect(saved.map((item) => item.imagePath), [
+      'saved/a.png',
+      'saved/c.png',
+      'saved/b_baru.png',
+    ]);
+    await tester.scrollUntilVisible(
+      find.byKey(summaryKey).hitTestable(),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<Text>(find.byKey(summaryKey)).data, 'ABC');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'gagal menyimpan riwayat tidak menghapus prediksi dan tidak mengunci UI',
