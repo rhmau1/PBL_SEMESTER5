@@ -40,7 +40,8 @@ String _translateDynamicText(String text) {
     return text.replaceFirst('Berikutnya: ', 'Next: ');
   }
   if (text.startsWith('Target berikutnya: ')) {
-    return text.replaceFirst('Target berikutnya: ', 'Next goal: ');
+    final title = text.substring('Target berikutnya: '.length);
+    return 'Next goal: ${translateAppText(title, 'en')}';
   }
   if (text.startsWith('Kemajuan alfabet: ')) {
     return text
@@ -49,6 +50,11 @@ String _translateDynamicText(String text) {
         .replaceAll(' selesai', ' complete');
   }
   if (text.startsWith('Sesi latihan aktif · ')) {
+    final match = RegExp(r'^Sesi latihan aktif · (\d+) item$').firstMatch(text);
+    if (match != null) {
+      final count = int.parse(match[1]!);
+      return 'Active practice session · $count ${count == 1 ? 'item' : 'items'}';
+    }
     return text.replaceFirst(
       'Sesi latihan aktif · ',
       'Active practice session · ',
@@ -67,6 +73,58 @@ String _translateDynamicText(String text) {
   }
   if (text.startsWith('Keyakinan model: ')) {
     return text.replaceFirst('Keyakinan model: ', 'Model confidence: ');
+  }
+  if (text.startsWith('Rata-rata keyakinan huruf: ')) {
+    return text.replaceFirst(
+      'Rata-rata keyakinan huruf: ',
+      'Average letter confidence: ',
+    );
+  }
+  if (text.startsWith('Lanjut Latihan · Huruf ')) {
+    return text.replaceFirst(
+      'Lanjut Latihan · Huruf ',
+      'Continue Practice · Letters ',
+    );
+  }
+  if (text.startsWith('Huruf ') && text.endsWith(' dipelajari')) {
+    final letters = text.substring(
+      'Huruf '.length,
+      text.length - ' dipelajari'.length,
+    );
+    return '${letters.length == 1 ? 'Letter' : 'Letters'} $letters learned';
+  }
+  final badgeCountMatch = RegExp(r'^(\d+) dari (\d+) lencana diraih$')
+      .firstMatch(text);
+  if (badgeCountMatch != null) {
+    return '${badgeCountMatch[1]} of ${badgeCountMatch[2]} badges earned';
+  }
+  final badgeSessionProgressMatch = RegExp(r'^(\d+) / (\d+) sesi selesai$')
+      .firstMatch(text);
+  if (badgeSessionProgressMatch != null) {
+    return '${badgeSessionProgressMatch[1]} / ${badgeSessionProgressMatch[2]} sessions complete';
+  }
+  final badgeLetterProgressMatch = RegExp(r'^(\d+) / (\d+) huruf · sisa (\d+)$')
+      .firstMatch(text);
+  if (badgeLetterProgressMatch != null) {
+    return '${badgeLetterProgressMatch[1]} / ${badgeLetterProgressMatch[2]} letters · ${badgeLetterProgressMatch[3]} left';
+  }
+  final badgeStreakProgressMatch = RegExp(
+    r'^(\d+) / (\d+) huruf · (\d+) / (\d+) hari$',
+  ).firstMatch(text);
+  if (badgeStreakProgressMatch != null) {
+    return '${badgeStreakProgressMatch[1]} / ${badgeStreakProgressMatch[2]} letters · ${badgeStreakProgressMatch[3]} / ${badgeStreakProgressMatch[4]} days';
+  }
+  if (text == 'Sesi pertama selesai') return 'First session complete';
+  final badgeAchievementMatch = RegExp(r'^Pencapaian (\d+) huruf tercapai$')
+      .firstMatch(text);
+  if (badgeAchievementMatch != null) {
+    return '${badgeAchievementMatch[1]}-letter milestone reached';
+  }
+  if (text == 'Seluruh 24 huruf dikuasai') {
+    return 'All 24 letters mastered';
+  }
+  if (text == 'Semua huruf + streak 7 hari tercapai') {
+    return 'All letters + 7-day streak achieved';
   }
   if (text.startsWith('Hapus hasil "') && text.contains('" pada ')) {
     return text
@@ -150,6 +208,9 @@ const _englishTranslations = <String, String>{
       'Keep Your Hand Clear and Fully in Frame',
   'Agar model AI dapat mendeteksi tangan dengan akurat':
       'For accurate hand detection by the AI model',
+  'Akurasi yang diberikan belum tentu 100% benar pada setiap kondisi pencahayaan atau sudut pengambilan.': 'Results may not be 100% accurate under every lighting condition or camera angle.',
+  'Pastikan untuk selalu melakukan cek manual di halaman Kamus Isyarat jika hasil deteksi terasa meragukan atau tidak sesuai.': 'Always manually verify results in the Sign Dictionary if a detection seems uncertain or incorrect.',
+  'Jadikan hasil deteksi sebagai sarana latihan dan evaluasi, bukan tolok ukur mutlak.': 'Use detection results for practice and evaluation, not as an absolute measure.',
   'Banyak gambar': 'Multiple images',
   'Berbagai mode latihan dan pembelajaran yang tersedia':
       'Explore the available practice and learning modes',
@@ -224,6 +285,12 @@ const _englishTranslations = <String, String>{
   'Lihat semua': 'View all',
   'Temukan gerakan baru': 'Discover new signs',
   'Lihat deteksi sebelumnya': 'View previous detections',
+  'Latihan bebas': 'Free Practice',
+  'Sumber Media': 'Media Source',
+  'Waktu Deteksi': 'Detection Time',
+  'Model Deteksi': 'Detection Model',
+  'Rata-rata keyakinan huruf': 'Average letter confidence',
+  'Keyakinan model': 'Model confidence',
   'DETAIL DETEKSI': 'DETECTION DETAILS',
   'Detail Lencana': 'Badge Details',
   'Detail Pencapaian': 'Achievement Details',
@@ -260,11 +327,14 @@ const _englishTranslations = <String, String>{
   'Jauhkan tangan dari wajah dan badan. Tampilkan semua jari dengan cahaya merata.': 'Keep your hand away from your face and body. Show all fingers in even lighting.',
   'Kamera belum siap.': 'Camera is not ready.',
   'Kamera dinonaktifkan untuk pengujian.': 'Camera is disabled for testing.',
+  'Kamera': 'Camera',
   'Kamus': 'Dictionary',
   'Kamu sudah latihan hari ini. Pertahankan streak besok!':
       'You practiced today. Keep your streak going tomorrow!',
   'Kamus Isyarat': 'Sign Dictionary',
   'KAMUS ISYARAT ASL': 'ASL SIGN DICTIONARY',
+  'PANDUAN ASL': 'ASL GUIDE',
+  'Huruf statis': 'Static letter',
   'Kenali kawan belajarmu. Setiap lencana merayakan satu langkah maju.':
       'Meet your learning companion. Every badge celebrates a step forward.',
   'Keyakinan model adalah skor prediksi, bukan jaminan hasil pasti benar.':
@@ -292,6 +362,8 @@ const _englishTranslations = <String, String>{
   'Mengambil foto...': 'Taking photo...',
   'Menyiapkan deteksi...': 'Preparing detection...',
   'Menyimpan hasil...': 'Saving results...',
+  'Semua deteksi': 'All detections',
+  'Upload gambar': 'Uploaded image',
   'Minta Izin Kamera Lagi': 'Request Camera Permission Again',
   'MODEL AI': 'AI MODEL',
   'Model AI dibangun menggunakan algoritma visi komputer yang memberikan estimasi berdasarkan kecocokan pola tangan. Oleh karena itu:': 'The AI model uses computer vision to estimate results by matching hand patterns. Therefore:',
@@ -351,6 +423,7 @@ const _englishTranslations = <String, String>{
   'Sesi latihan huruf selesai': 'Letter practice session complete',
   'Sesi Selesai': 'Session Complete',
   'Sesi Terakhir': 'Last Session',
+  'Selesaikan sesi latihan pertamamu.': 'Complete your first practice session.',
   'SETIAP GERAKAN PUNYA ARTI': 'EVERY MOVEMENT HAS MEANING',
   'SIAP': 'READY',
   'Simpan hasil': 'Save results',

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +6,8 @@ import 'package:sign_language/models/history_item.dart';
 import 'package:sign_language/providers/history_provider.dart';
 import 'package:sign_language/screens/camera_screen.dart';
 import 'package:sign_language/services/database_helper.dart';
+import 'package:sign_language/widgets/localized_material.dart';
+import 'package:sign_language/widgets/localized_material.dart' as localized;
 
 class _ShellHistoryStore implements HistoryStore {
   final List<HistoryItem> rows = [];
@@ -67,6 +68,68 @@ Finder _renderedText(String text) => find.byWidgetPredicate(
 );
 
 void main() {
+  test('English localization covers text shown in app detail screens', () {
+    expect(translateAppText('Sumber Media', 'en'), 'Media Source');
+    expect(translateAppText('Waktu Deteksi', 'en'), 'Detection Time');
+    expect(translateAppText('Model Deteksi', 'en'), 'Detection Model');
+    expect(
+      translateAppText(
+        'Akurasi yang diberikan belum tentu 100% benar pada setiap kondisi pencahayaan atau sudut pengambilan.',
+        'en',
+      ),
+      'Results may not be 100% accurate under every lighting condition or camera angle.',
+    );
+    expect(
+      translateAppText(
+        'Pastikan untuk selalu melakukan cek manual di halaman Kamus Isyarat jika hasil deteksi terasa meragukan atau tidak sesuai.',
+        'en',
+      ),
+      'Always manually verify results in the Sign Dictionary if a detection seems uncertain or incorrect.',
+    );
+    expect(
+      translateAppText(
+        'Jadikan hasil deteksi sebagai sarana latihan dan evaluasi, bukan tolok ukur mutlak.',
+        'en',
+      ),
+      'Use detection results for practice and evaluation, not as an absolute measure.',
+    );
+    expect(
+      translateAppText('Selesaikan sesi latihan pertamamu.', 'en'),
+      'Complete your first practice session.',
+    );
+    expect(
+      translateAppText('3 dari 5 lencana diraih', 'en'),
+      '3 of 5 badges earned',
+    );
+    expect(
+      translateAppText('Target berikutnya: Sempurna', 'en'),
+      'Next goal: Perfect',
+    );
+    expect(
+      translateAppText('Huruf A–Y dipelajari', 'en'),
+      'Letters A–Y learned',
+    );
+    expect(
+      translateAppText('Lanjut Latihan · Huruf K–O', 'en'),
+      'Continue Practice · Letters K–O',
+    );
+    expect(translateAppText('Sumber Media', 'id'), 'Sumber Media');
+  });
+
+  testWidgets('language scope applies translations to rendered widgets', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: const AppLanguageScope(
+          languageCode: 'en',
+          child: Scaffold(body: localized.Text('Sumber Media')),
+        ),
+      ),
+    );
+    expect(_renderedText('Media Source'), findsOneWidget);
+  });
+
   testWidgets('Home menu opens camera Video, Foto, and Upload', (tester) async {
     await _showApp(tester);
     expect(find.text('Deteksi Kamera'), findsOneWidget);
@@ -95,22 +158,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('language switch changes the app UI and saves the selection', (
+  testWidgets('language flag buttons update the app UI and save the selection', (
     tester,
   ) async {
     await _showApp(tester);
     expect(find.text('Deteksi Kamera'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('language-switch')));
+    await tester.tap(find.byKey(const ValueKey('language-en')));
     await tester.pumpAndSettle();
 
     expect(_renderedText('Camera Detection'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
+    expect(translateAppText('Semua deteksi', 'en'), 'All detections');
+    expect(translateAppText('Kamera', 'en'), 'Camera');
+    expect(translateAppText('Upload gambar', 'en'), 'Uploaded image');
+    expect(translateAppText('PANDUAN ASL', 'en'), 'ASL GUIDE');
+    expect(
+      translateAppText('Sesi latihan aktif · 1 item', 'en'),
+      'Active practice session · 1 item',
+    );
+    expect(
+      translateAppText('Sesi latihan aktif · 23 item', 'en'),
+      'Active practice session · 23 items',
+    );
+    expect(
+      translateAppText('Memproses gambar 2...', 'en'),
+      'Processing image 2...',
+    );
     await tester.tap(find.text('Dictionary'));
     await tester.pumpAndSettle();
-    expect(_renderedText('Sign Language Guide'), findsOneWidget);
+    expect(_renderedText('Sign Dictionary'), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('language-id')));
+    await tester.pumpAndSettle();
+    expect(_renderedText('Deteksi Kamera'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getString(languagePreferenceKey), 'en');
+    expect(preferences.getString(languagePreferenceKey), 'id');
     expect(tester.takeException(), isNull);
   });
 
