@@ -241,34 +241,135 @@ class _HomeHeader extends StatelessWidget {
               key: const ValueKey('language-switch'),
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'ID',
-                  style: TextStyle(
-                    color: languageCode == 'id'
-                        ? HomePage._blue
-                        : HomePage._muted,
-                    fontWeight: FontWeight.w700,
-                  ),
+                _LanguageFlagButton(
+                  key: const ValueKey('language-id'),
+                  label: 'Bahasa Indonesia',
+                  selected: languageCode == 'id',
+                  onPressed: () => onLanguageChanged('id'),
+                  flag: const _IndonesianFlag(),
                 ),
-                Semantics(
-                  label: translateAppText('Ganti bahasa', languageCode),
-                  child: Switch(
-                    value: languageCode == 'en',
-                    onChanged: (enabled) =>
-                        onLanguageChanged(enabled ? 'en' : 'id'),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-                Text(
-                  'EN',
-                  style: TextStyle(
-                    color: languageCode == 'en'
-                        ? HomePage._blue
-                        : HomePage._muted,
-                    fontWeight: FontWeight.w700,
-                  ),
+                const SizedBox(width: 8),
+                _LanguageFlagButton(
+                  key: const ValueKey('language-en'),
+                  label: 'English',
+                  selected: languageCode == 'en',
+                  onPressed: () => onLanguageChanged('en'),
+                  flag: const _UnitedStatesFlag(),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LanguageFlagButton extends StatelessWidget {
+  const _LanguageFlagButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+    required this.flag,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+  final Widget flag;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: selected ? HomePage._blue : Colors.transparent,
+              width: 2,
+            ),
+            borderRadius: BorderRadius.circular(10),
+            color: selected ? HomePage._paleBlue : Colors.transparent,
+          ),
+          child: ClipRRect(borderRadius: BorderRadius.circular(3), child: flag),
+        ),
+      ),
+    );
+  }
+}
+
+class _IndonesianFlag extends StatelessWidget {
+  const _IndonesianFlag();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: 28,
+      height: 18,
+      child: Column(
+        children: [
+          Expanded(child: ColoredBox(color: Color(0xFFFF0000))),
+          Expanded(child: ColoredBox(color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnitedStatesFlag extends StatelessWidget {
+  const _UnitedStatesFlag();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 28,
+      height: 18,
+      child: Stack(
+        children: [
+          Column(
+            children: List.generate(
+              13,
+              (index) => Expanded(
+                child: ColoredBox(
+                  color: index.isEven ? const Color(0xFFB22234) : Colors.white,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            width: 12,
+            height: 10,
+            child: ColoredBox(
+              color: const Color(0xFF3C3B6E),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: List.generate(
+                  3,
+                  (_) => Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: List.generate(
+                      3,
+                      (_) => const DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox(width: 1.2, height: 1.2),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

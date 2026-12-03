@@ -158,22 +158,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('language switch changes the app UI and saves the selection', (
+  testWidgets('language flag buttons update the app UI and save the selection', (
     tester,
   ) async {
     await _showApp(tester);
     expect(find.text('Deteksi Kamera'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('language-switch')));
+    await tester.tap(find.byKey(const ValueKey('language-en')));
     await tester.pumpAndSettle();
 
     expect(_renderedText('Camera Detection'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
+    expect(translateAppText('Semua deteksi', 'en'), 'All detections');
+    expect(translateAppText('Kamera', 'en'), 'Camera');
+    expect(translateAppText('Upload gambar', 'en'), 'Uploaded image');
+    expect(translateAppText('PANDUAN ASL', 'en'), 'ASL GUIDE');
+    expect(
+      translateAppText('Sesi latihan aktif · 1 item', 'en'),
+      'Active practice session · 1 item',
+    );
+    expect(
+      translateAppText('Sesi latihan aktif · 23 item', 'en'),
+      'Active practice session · 23 items',
+    );
+    expect(
+      translateAppText('Memproses gambar 2...', 'en'),
+      'Processing image 2...',
+    );
     await tester.tap(find.text('Dictionary'));
     await tester.pumpAndSettle();
     expect(_renderedText('Sign Dictionary'), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('language-id')));
+    await tester.pumpAndSettle();
+    expect(_renderedText('Deteksi Kamera'), findsOneWidget);
     final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getString(languagePreferenceKey), 'en');
+    expect(preferences.getString(languagePreferenceKey), 'id');
     expect(tester.takeException(), isNull);
   });
 
