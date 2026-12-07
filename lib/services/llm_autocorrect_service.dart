@@ -28,7 +28,10 @@ class LlmAutocorrectService {
 
   static final instance = LlmAutocorrectService._();
   static final _baseUrl = Uri.tryParse(
-    const String.fromEnvironment('AUTOCORRECT_BASE_URL'),
+    const String.fromEnvironment(
+      'AUTOCORRECT_BASE_URL',
+      defaultValue: 'https://latihisyarat.149-41-202-18.sslip.io',
+    ),
   );
   static const _tokenKey = 'autocorrect_installation_token';
   static final _tokenFormat = RegExp(r'^[A-Za-z0-9_-]{43}$');
