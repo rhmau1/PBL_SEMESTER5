@@ -1,0 +1,58 @@
+services:
+  autocorrect:
+    build: .
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.25
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      LLM_MODEL: ${LLM_MODEL:-gpt-6.2-sol}
+      DAILY_LIMIT: ${DAILY_LIMIT:-100}
+      LLM_API_KEY_FILE: /run/secrets/llm_api_key
+    secrets: [llm_api_key]
+    volumes:
+      - quota:/data
+    networks: [coolify]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: coolify
+      traefik.http.routers.latihisyarat-autocorrect.rule: Host(`${AUTOCORRECT_HOST:?set HTTPS hostname}`)
+      traefik.http.routers.latihisyarat-autocorrect.entrypoints: https
+      traefik.http.routers.latihisyarat-autocorrect.tls.certresolver: letsencrypt
+      traefik.http.routers.latihisyarat-autocorrect.service: latihisyarat-autocorrect
+      traefik.http.services.latihisyarat-autocorrect.loadbalancer.server.port: '8080'
+      traefik.http.routers.latihisyarat-autocorrect.middlewares: latihisyarat-ingress
+      traefik.http.middlewares.latihisyarat-ingress.ratelimit.average: '10'
+      traefik.http.middlewares.latihisyarat-ingress.ratelimit.burst: '20'
+      traefik.http.routers.latihisyarat-installations.rule: Host(`${AUTOCORRECT_HOST:?set HTTPS hostname}`) && Path(`/v1/installations`)
+      traefik.http.routers.latihisyarat-installations.priority: '1000'
+      traefik.http.routers.latihisyarat-installations.entrypoints: https
+      traefik.http.routers.latihisyarat-installations.tls.certresolver: letsencrypt
+      traefik.http.routers.latihisyarat-installations.service: latihisyarat-autocorrect
+      traefik.http.routers.latihisyarat-installations.middlewares: latihisyarat-installation-limit
+      traefik.http.middlewares.latihisyarat-installation-limit.ratelimit.average: '20'
+      traefik.http.middlewares.latihisyarat-installation-limit.ratelimit.period: '1h'
+      traefik.http.middlewares.latihisyarat-installation-limit.ratelimit.burst: '10'
+    logging:
+      options:
+        max-size: 5m
+        max-file: '2'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+secrets:
+  llm_api_key:
+    file: ${LLM_SECRET_FILE:?set server secret file}
+
+volumes:
+  quota:
+
+networks:
+  coolify:
+    external: true

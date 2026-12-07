@@ -50,3 +50,8 @@ app.*.map.json
 
 # Preserve the local iOS experiment from rama without including it here.
 /ios/
+
+**/.env
+/backend/autocorrect/node_modules/
+/backend/autocorrect/quota.sqlite*
+/backend/autocorrect/secrets/
