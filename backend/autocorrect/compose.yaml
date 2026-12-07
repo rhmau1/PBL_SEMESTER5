@@ -10,7 +10,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       LLM_MODEL: ${LLM_MODEL:-gpt-6.2-sol}
-      DAILY_LIMIT: ${DAILY_LIMIT:-100}
+      DAILY_LIMIT: ${DAILY_LIMIT:-250}
       LLM_API_KEY_FILE: /run/secrets/llm_api_key
     secrets: [llm_api_key]
     volumes:

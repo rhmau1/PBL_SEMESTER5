@@ -14,7 +14,7 @@ export function openQuota(path, dailyLimit) {
     CREATE TABLE IF NOT EXISTS installations (token_hash TEXT PRIMARY KEY);
   `);
   const prune = db.prepare('DELETE FROM calls WHERE time < ?');
-  const recent = db.prepare('SELECT count(*) AS count, min(time) AS first, max(time) AS last FROM calls WHERE account = ? AND time > ?');
+  const recent = db.prepare('SELECT count(*) AS count, min(time) AS first FROM calls WHERE account = ? AND time > ?');
   const total = db.prepare('SELECT count(*) AS count FROM calls WHERE time >= ?');
   const insert = db.prepare('INSERT INTO calls (account, time) VALUES (?, ?)');
   const register = db.prepare('INSERT INTO installations (token_hash) VALUES (?)');
@@ -36,11 +36,12 @@ export function openQuota(path, dailyLimit) {
       db.exec('BEGIN IMMEDIATE');
       try {
         prune.run(today - 86400);
+        const minute = recent.get(account, now - 60);
         const hour = recent.get(account, now - 3600);
         const retryAfter = Math.max(
           0,
-          (hour.last ?? now - 60) + 60 - now,
-          hour.count >= 15 ? hour.first + 3600 - now : 0,
+          minute.count >= 3 ? minute.first + 60 - now : 0,
+          hour.count >= 30 ? hour.first + 3600 - now : 0,
           total.get(today).count >= dailyLimit ? today + 86400 - now : 0,
         );
         if (retryAfter === 0) insert.run(account, now);

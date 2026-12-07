@@ -8,7 +8,7 @@ const key = process.env.LLM_API_KEY_FILE
   : process.env.LLM_API_KEY?.trim();
 const endpoint = new URL(process.env.LLM_COMPLETION_URL ?? 'https://claudeapis.xyz/v1/chat/completions');
 const model = process.env.LLM_MODEL;
-const dailyLimit = Number(process.env.DAILY_LIMIT ?? 100);
+const dailyLimit = Number(process.env.DAILY_LIMIT ?? 250);
 if (!key || !model || endpoint.protocol !== 'https:' ||
     !Number.isSafeInteger(dailyLimit) || dailyLimit < 1) {
   throw new Error('Missing or invalid server configuration');
