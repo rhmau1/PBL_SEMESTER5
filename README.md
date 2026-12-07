@@ -1,6 +1,6 @@
 # LatihIsyarat
 
-LatihIsyarat adalah aplikasi Flutter untuk belajar dan mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z. MediaPipe mencari tangan, lalu Hybrid RBF SVM mengklasifikasikan huruf dari 1.867 fitur. Deteksi ini berjalan di perangkat Android. Layanan Gemini memberikan saran kata dan spasi pada hasil latihan bebas ketika internet dan API key tersedia.
+LatihIsyarat adalah aplikasi Flutter untuk belajar dan mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z. MediaPipe mencari tangan, lalu Hybrid RBF SVM mengklasifikasikan huruf dari 1.867 fitur. Deteksi ini berjalan di perangkat Android. Backend autocorrect meminta saran kata dan spasi dari GPT setelah Latihan Bebas diakhiri.
 
 Dokumentasi ini mengikuti kode yang diperiksa pada 30 November 2026.
 
@@ -22,7 +22,7 @@ Dokumentasi ini mengikuti kode yang diperiksa pada 30 November 2026.
 - Riwayat deteksi lokal memakai SQLite, termasuk media foto atau video yang disimpan oleh alur aplikasi.
 - Progres belajar, XP, streak, dan lima lencana: Terus Belajar, Bagus, Luar Biasa, Sempurna, dan Mustahil.
 - Onboarding empat langkah, pilihan bahasa Indonesia/Inggris, dan tampilan tema terang yang ditetapkan melalui `ThemeMode.light`.
-- Saran kata Gemini pada akhir latihan bebas dengan minimal dua huruf. Pengguna dapat memilih saran di sheet hasil. Riwayat tetap menyimpan rangkaian deteksi asli.
+- Koreksi kata dan spasi setelah latihan bebas. Pengguna masuk dengan Google saat meminta koreksi. Riwayat menyimpan rangkaian deteksi asli.
 
 ## Alur pengenalan huruf
 
@@ -65,9 +65,9 @@ Notebook yang tercatat tidak menyimpan output training atau manifest yang mengik
 
 ## Saran kata dan spasi
 
-[`LlmAutocorrectService`](lib/services/llm_autocorrect_service.dart) mengirim rangkaian huruf ke Gemini setelah latihan bebas berakhir. Nama model pada konfigurasi kode adalah `gemini-3.5-flash-lite`. Prompt meminta pemisahan kata dan koreksi terbatas menggunakan confusion map. Layanan menampilkan maksimal tiga saran untuk dipilih pengguna.
+Saat Latihan Bebas diakhiri dengan minimal dua huruf, Flutter mengirim rangkaian huruf ke backend melalui HTTPS. Backend membatasi kuota memakai token instalasi anonim dan meminta saran dari GPT-6.2 Sol dengan prompt dari `main`. Aplikasi menampilkan saran jika GPT mengembalikan koreksi. Pengguna bisa mengetuk saran untuk menerapkannya.
 
-Pemanggilan API memerlukan internet dan `GEMINI_API_KEY` saat build. Tanpa key atau saat layanan gagal, hasil deteksi asli tetap tersedia. Batas empat detik diterapkan pada beberapa tahap koneksi/permintaan secara terpisah, bukan jaminan durasi total respons. Penggunaan nama model di konfigurasi juga bukan bukti bahwa API telah berhasil diuji.
+API key GPT disimpan di VPS. Cara build dan batas kuota ada di [panduan backend](backend/autocorrect/README.md).
 
 ## Hasil uji foto di Vivo
 
@@ -92,15 +92,15 @@ flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Ganti `ID_DEVICE` dengan ID perangkat Android. Untuk mengaktifkan saran Gemini:
+Ganti `ID_DEVICE` dengan ID perangkat Android. Untuk mengaktifkan koreksi, sertakan alamat HTTPS backend.
 
 ```bash
-flutter run -d ID_DEVICE --dart-define=GEMINI_API_KEY=ISI_KEY_ANDA
+flutter run -d ID_DEVICE --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
 ```
 
 CI menetapkan Flutter 3.47.5. Konfigurasi proyek menggunakan Gradle 9.3.1, deklarasi AGP 9.1.0, target kompilasi Java/Kotlin 17, dan Android minimum API 24. SDK/NDK mengikuti versi Flutter yang digunakan. Versi package yang terpasang dicatat pada `pubspec.lock`.
 
-[Panduan kebutuhan sistem](REQUIREMENTS.md) menjelaskan setup JDK, versi dependensi, build APK dengan atau tanpa Gemini, serta penanganan masalah umum.
+[Panduan kebutuhan sistem](REQUIREMENTS.md) menjelaskan setup JDK, versi dependensi, dan cara build APK.
 
 ## Pengujian dan cakupan PBL
 
@@ -118,13 +118,14 @@ CI menjalankan `flutter pub get`, `flutter analyze`, dan `flutter test`. [Integr
 ```text
 android/           Native Android, Gradle, bridge CameraX, dan MediaPipe IMAGE
 assets/            Model SVM, gambar panduan, lencana, dan maskot
+backend/           Layanan koreksi teks dan kuota per instalasi
 docs/              Arsitektur teknis dan laporan uji Vivo
 integration_test/  Skenario UI pada perangkat fisik
 lib/models/        Model data hasil, riwayat, dan gamifikasi
 lib/pages/         Halaman utama aplikasi
 lib/providers/     State riwayat dan progres
 lib/screens/       Deteksi, Upload, splash, dan onboarding
-lib/services/      Inferensi, deteksi tangan, database, serta layanan Gemini
+lib/services/      Inferensi, deteksi tangan, database, dan koreksi teks
 lib/widgets/       Komponen UI dan lokalisasi
 test/              Unit test dan widget test
 training/          Notebook training/perbandingan model anggota tim

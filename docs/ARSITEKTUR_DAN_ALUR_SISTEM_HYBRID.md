@@ -1,6 +1,6 @@
 # Arsitektur dan alur deteksi Hybrid SVM
 
-Dokumen ini menjelaskan implementasi LatihIsyarat yang diperiksa pada 30 November 2026. Aplikasi mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z, dengan Hybrid RBF SVM. Deteksi tangan memakai MediaPipe. Klasifikasi berjalan di perangkat, sedangkan saran kata Gemini memerlukan koneksi internet dan API key.
+Aplikasi mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z, dengan Hybrid RBF SVM. Deteksi tangan memakai MediaPipe. Klasifikasi berjalan di perangkat. Koreksi teks memakai backend HTTPS dengan kuota per instalasi.
 
 ## 1. Alur foto, upload, dan video
 
@@ -36,8 +36,9 @@ flowchart TD
     SVM --> STABLE["Video: StableSign, minimal 3 dari 4 hasil analisis"]
     STABLE --> SEQUENCE["Rangkaian huruf latihan bebas"]
     SEQUENCE --> RAWSTORE["Simpan rangkaian asli saat sesi diakhiri"]
-    SEQUENCE -->|"Minimal dua huruf"| LLM["Minta saran kata dan spasi ke Gemini"]
-    LLM --> SUGGEST["Tampilkan saran untuk dipilih pengguna"]
+    SEQUENCE -->|"Akhiri sesi dengan minimal dua huruf"| BACKEND["Backend periksa token instalasi dan kuota"]
+    BACKEND --> LLM["GPT-6.2 Sol memberi saran kata dan spasi"]
+    LLM -->|"Ada saran koreksi"| SUGGEST["Tampilkan saran untuk dipilih pengguna"]
 ```
 
 Diagram menunjukkan jalur utama ketika MediaPipe berhasil membaca tangan. Video juga mempunyai jalur `classifyLuma` ketika landmark tidak tersedia atau sudah lebih dari 600 ms. Jalur ini memakai persiapan gambar berbasis segmentasi dan berbeda dari jalur Hybrid dengan landmark.
@@ -110,15 +111,11 @@ Margin 0,5 poin skor SVM berbeda dari confidence 50%. [`SignPrediction`](../lib/
 
 Pada Upload, pengguna dapat mengganti satu foto yang ragu atau gagal diproses melalui tombol Ganti foto. Aplikasi mempertahankan hasil foto lain serta posisi foto yang diganti dalam batch.
 
-## 5. Saran kata dan spasi melalui Gemini
+## 5. Saran kata dan spasi setelah latihan bebas
 
-[`LlmAutocorrectService`](../lib/services/llm_autocorrect_service.dart) dipanggil setelah sesi latihan bebas selesai dan rangkaian hasil memiliki minimal dua huruf. Mode target huruf, Foto, dan Upload tidak melalui layanan ini.
+Setelah pengguna mengakhiri Latihan Bebas, [`LlmAutocorrectService`](../lib/services/llm_autocorrect_service.dart) mengirim 2 sampai 120 huruf ke backend melalui HTTPS. Aplikasi memperoleh token instalasi secara otomatis saat pertama kali membutuhkan koreksi.
 
-Kode mengonfigurasi nama model `gemini-3.5-flash-lite`. Pemanggilan memerlukan internet serta `GEMINI_API_KEY` pada saat build. Nama yang tercantum adalah konfigurasi kode, bukan bukti keberhasilan permintaan API. Bila key kosong, koneksi gagal, timeout, atau respons tidak sesuai, layanan mengembalikan `noMatch` dan hasil deteksi asli tetap tersedia.
-
-Input diubah menjadi huruf kapital, diperiksa dengan regex `^[A-Z]+$`, dan dicari dalam cache memori. System prompt meminta pemisahan kata dan koreksi terbatas berdasarkan confusion map. Respons dapat memuat maksimal tiga saran. Aturan confusion map dan kata baku diberikan melalui prompt, tanpa pemeriksaan lokal yang membuktikan setiap saran mengikuti aturan tersebut.
-
-`connectionTimeout`, `postUrl`, `request.close`, dan pembacaan respons masing-masing menggunakan durasi empat detik. Implementasi ini bukan satu deadline total empat detik.
+Backend memeriksa token dan mencatat kuota sebelum meminta saran ke GPT-6.2 Sol. API key gateway berada di VPS. Prompt dari `main` meminta pemisahan kata dan koreksi sesuai Confusion Map. Aplikasi menampilkan saran jika statusnya `corrected` dan daftar saran terisi. [Konfigurasi dan batas kuota backend](../backend/autocorrect/README.md).
 
 [`SessionCompleteSheet`](../lib/widgets/session_complete_sheet.dart) menampilkan saran sebagai pilihan. Pengguna mengetuk saran untuk mengubah pilihan teks pada sheet. Rangkaian asli sudah disimpan sebelum sheet ditampilkan, dan pemilihan saran tidak menulis ulang riwayat.
 

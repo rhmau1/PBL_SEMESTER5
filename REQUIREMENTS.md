@@ -1,6 +1,6 @@
 # Kebutuhan sistem dan cara menjalankan LatihIsyarat
 
-Panduan ini mengikuti konfigurasi repo yang diperiksa pada 30 November 2026. Flutter menangani aplikasi mobile, MediaPipe mendeteksi tangan, dan Hybrid RBF SVM melakukan klasifikasi di perangkat. Saran kata Gemini memerlukan internet dan API key tambahan.
+Flutter menangani aplikasi mobile, MediaPipe mendeteksi tangan, dan Hybrid RBF SVM melakukan klasifikasi di perangkat. Koreksi teks memerlukan akses internet dan backend.
 
 ## 1. Lingkungan pengembangan
 
@@ -82,13 +82,13 @@ flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Ganti `ID_DEVICE` dengan ID dari daftar perangkat. Deteksi SVM dan MediaPipe berjalan tanpa API Gemini. Untuk mengaktifkan saran kata pada hasil latihan bebas, sertakan key ketika membangun atau menjalankan aplikasi:
+Ganti `ID_DEVICE` dengan ID dari daftar perangkat. Deteksi SVM dan MediaPipe berjalan di perangkat. Untuk mengaktifkan koreksi teks, sertakan alamat HTTPS backend.
 
 ```bash
-flutter run -d ID_DEVICE --dart-define=GEMINI_API_KEY=ISI_KEY_ANDA
+flutter run -d ID_DEVICE --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
 ```
 
-`GEMINI_API_KEY` dibaca melalui `String.fromEnvironment`, sehingga harus diberikan saat build. Mengisi key setelah APK terpasang tidak mengubah nilai yang sudah dikompilasi. Kode mengonfigurasi `gemini-3.5-flash-lite` sebagai nama model. Jika key kosong atau layanan gagal, aplikasi tetap menampilkan hasil deteksi asli tanpa saran.
+API key GPT disimpan pada backend. Konfigurasi server dan kuota instalasi ada di [panduan backend](backend/autocorrect/README.md).
 
 ## 5. Pemeriksaan dan pengujian
 
@@ -124,19 +124,19 @@ flutter build apk --debug
 
 Output: `build/app/outputs/flutter-apk/app-debug.apk`.
 
-APK debug dengan saran Gemini:
+APK debug dengan koreksi teks:
 
 ```bash
-flutter build apk --debug --dart-define=GEMINI_API_KEY=ISI_KEY_ANDA
+flutter build apk --debug --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
 ```
 
 APK release per arsitektur CPU:
 
 ```bash
-flutter build apk --release --split-per-abi --dart-define=GEMINI_API_KEY=ISI_KEY_ANDA
+flutter build apk --release --split-per-abi --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
 ```
 
-Hilangkan `--dart-define` jika saran Gemini tidak diperlukan. Output arm64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Konfigurasi release proyek saat ini masih memakai signing debug pada Gradle aplikasi. Signing untuk distribusi perlu disiapkan tersendiri.
+Output arm64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Konfigurasi release proyek saat ini masih memakai signing debug pada Gradle aplikasi. Siapkan signing distribusi dan registrasikan SHA-1 sertifikatnya di Google.
 
 ## 7. Masalah yang sering ditemui
 
@@ -148,4 +148,4 @@ Hilangkan `--dart-define` jika saran Gemini tidak diperlukan. Output arm64 berad
 | Build Java/Gradle gagal | Baca error kompilasi dan periksa Java yang dipakai melalui `flutter doctor -v`. |
 | Perubahan bridge kamera belum terlihat | Hentikan aplikasi lalu build dan jalankan ulang karena kode native tidak diperbarui lewat hot reload. |
 | Tangan tidak terdeteksi saat Upload | Coba foto dengan seluruh jari terlihat, beri jarak tangan dari wajah/badan, lalu gunakan Ganti foto. Pesan ini berasal dari tahap MediaPipe, sebelum prediksi SVM. |
-| Saran Gemini tidak muncul | Periksa key saat build, koneksi internet, dan respons layanan. Saran hanya diminta pada hasil latihan bebas dengan minimal dua huruf. |
+| Saran koreksi tidak muncul | Periksa alamat HTTPS backend dan koneksi internet. Koreksi dipanggil setelah Latihan Bebas dengan minimal dua huruf. Saran muncul jika model mengembalikan koreksi. |
