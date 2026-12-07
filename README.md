@@ -92,11 +92,7 @@ flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Ganti `ID_DEVICE` dengan ID perangkat Android. Untuk mengaktifkan koreksi, sertakan alamat HTTPS backend.
-
-```bash
-flutter run -d ID_DEVICE --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
-```
+Ganti `ID_DEVICE` dengan ID perangkat Android. Aplikasi memakai alamat HTTPS VPS bawaan untuk koreksi teks. Anggota tim tidak perlu menambahkan konfigurasi saat menjalankan atau membangun APK.
 
 CI menetapkan Flutter 3.47.5. Konfigurasi proyek menggunakan Gradle 9.3.1, deklarasi AGP 9.1.0, target kompilasi Java/Kotlin 17, dan Android minimum API 24. SDK/NDK mengikuti versi Flutter yang digunakan. Versi package yang terpasang dicatat pada `pubspec.lock`.
 

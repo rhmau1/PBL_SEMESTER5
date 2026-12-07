@@ -82,11 +82,7 @@ flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Ganti `ID_DEVICE` dengan ID dari daftar perangkat. Deteksi SVM dan MediaPipe berjalan di perangkat. Untuk mengaktifkan koreksi teks, sertakan alamat HTTPS backend.
-
-```bash
-flutter run -d ID_DEVICE --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
-```
+Ganti `ID_DEVICE` dengan ID dari daftar perangkat. Deteksi SVM dan MediaPipe berjalan di perangkat. Untuk koreksi teks, aplikasi memakai alamat HTTPS VPS bawaan dan memerlukan internet.
 
 API key GPT disimpan pada backend. Konfigurasi server dan kuota instalasi ada di [panduan backend](backend/autocorrect/README.md).
 
@@ -116,7 +112,7 @@ Jangan menyimpulkan semua pengujian lulus hanya karena sebuah APK berhasil diban
 
 ## 6. Membuat APK
 
-APK debug untuk deteksi lokal:
+APK debug dengan koreksi teks melalui VPS:
 
 ```bash
 flutter build apk --debug
@@ -124,19 +120,13 @@ flutter build apk --debug
 
 Output: `build/app/outputs/flutter-apk/app-debug.apk`.
 
-APK debug dengan koreksi teks:
-
-```bash
-flutter build apk --debug --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
-```
-
 APK release per arsitektur CPU:
 
 ```bash
-flutter build apk --release --split-per-abi --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
+flutter build apk --release --split-per-abi
 ```
 
-Output arm64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Konfigurasi release proyek saat ini masih memakai signing debug pada Gradle aplikasi. Siapkan signing distribusi dan registrasikan SHA-1 sertifikatnya di Google.
+Output arm64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Konfigurasi release proyek saat ini masih memakai signing debug pada Gradle aplikasi. Siapkan signing release untuk distribusi resmi.
 
 ## 7. Masalah yang sering ditemui
 

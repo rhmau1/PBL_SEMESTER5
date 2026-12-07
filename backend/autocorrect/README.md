@@ -14,8 +14,10 @@ Token instalasi terpisah dari identitas perangkat. Menghapus data aplikasi dapat
 
 Compose memakai jaringan Traefik `coolify` dan resolver TLS `letsencrypt`. Siapkan `AUTOCORRECT_HOST` dan `LLM_SECRET_FILE` di VPS, lalu jalankan `docker compose up --build -d --wait`. File secret perlu bisa dibaca oleh UID 1000 di container. Batas container 256 MiB dan 0,25 vCPU. Default model `gpt-6.2-sol` dan jatah harian bisa diatur melalui `LLM_MODEL` dan `DAILY_LIMIT`.
 
-APK memerlukan alamat publik backend. API key GPT disimpan di VPS.
+APK memakai alamat HTTPS VPS bawaan. API key GPT disimpan di VPS.
 
 ```powershell
-flutter build apk --debug --dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND
+flutter build apk --debug
 ```
+
+Gunakan `--dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND` hanya jika perlu menguji backend lain.
