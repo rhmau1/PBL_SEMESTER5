@@ -491,7 +491,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                     child: Column(
                       children: [
                         const Text(
-                          'Saran kata AI Gemini (ketuk untuk memilih):',
+                          'Saran kata AI (ketuk untuk memilih):',
                           style: TextStyle(
                             color: _muted,
                             fontSize: 12,

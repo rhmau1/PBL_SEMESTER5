@@ -413,8 +413,8 @@ const _englishTranslations = <String, String>{
   'Rumus Sign Language': 'Sign Language Guide',
   'Santai saja. Setiap latihan kecil sangat berarti.':
       'Take your time. Every bit of practice matters.',
-  'Saran kata AI Gemini (ketuk untuk memilih):':
-      'Gemini AI word suggestions (tap to select):',
+  'Saran kata AI (ketuk untuk memilih):':
+      'AI word suggestions (tap to select):',
   'Satu gambar': 'Single image',
   'Satu isyarat, satu langkah lebih dekat.': 'One sign, one step closer.',
   'Selesai / Simpan Sesi Latihan': 'Finish / Save Practice Session',

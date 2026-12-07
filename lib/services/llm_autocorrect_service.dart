@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum AutocorrectStatus { corrected, alreadyValid, noMatch }
 
@@ -27,170 +26,142 @@ class AutocorrectResult {
 class LlmAutocorrectService {
   LlmAutocorrectService._();
 
-  static final LlmAutocorrectService instance = LlmAutocorrectService._();
+  static final instance = LlmAutocorrectService._();
+  static final _baseUrl = Uri.tryParse(
+    const String.fromEnvironment('AUTOCORRECT_BASE_URL'),
+  );
+  static const _tokenKey = 'autocorrect_installation_token';
+  static final _tokenFormat = RegExp(r'^[A-Za-z0-9_-]{43}$');
 
-  static const String _apiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const String _model = 'gemini-3.5-flash-lite';
-  static const Duration _timeout = Duration(seconds: 4);
-
+  final _preferences = SharedPreferencesAsync();
   final Map<String, AutocorrectResult> _cache = {};
-
-  static const String _systemPrompt = '''
-Kamu adalah sistem pemisah kata (spasi) dan autocorrect untuk hasil deteksi huruf bahasa isyarat ASL (24 kelas A-Y tanpa J dan Z).
-Input dari pengguna adalah 1 kata ATAU 1 kalimat pendek yang seluruh hurufnya digabung TANPA SPASI, dan mungkin mengandung salah deteksi huruf.
-
-TUGASMU:
-1. Pisahkan deretan huruf tanpa spasi menjadi kata-kata yang bermakna dengan spasi (prioritaskan Bahasa Indonesia baku sesuai KBBI, atau Bahasa Inggris umum jika memang kalimat Inggris).
-2. Koreksi huruf yang salah deteksi HANYA menggunakan aturan Confusion Map di bawah ini.
-
-ATURAN KEMIRIPAN HURUF (CONFUSION MAP):
-- M <-> N <-> E <-> S <-> A <-> T (kepalan tangan tertutup; contoh: E sering berasal dari M, S sering berasal dari A atau M)
-- U <-> V <-> R <-> K
-- Y -> W atau I (Y TIDAK PERNAH menjadi B atau huruf lain)
-- T -> X, D, atau W
-- B <-> W <-> F
-- C <-> O
-- G <-> H
-- P <-> Q
-
-ATURAN KERAS (GUARDRAIL):
-1. DILARANG mengubah huruf ke huruf lain di luar Confusion Map di atas.
-2. Setiap kata hasil pemisahan dan koreksi WAJIB berupa kata nyata yang baku di KBBI atau kamus Inggris (contoh: SAYAMAKANBAYAE -> SAYA MAKAN BAYAM).
-3. Batas koreksi: maksimal 1-2 huruf per kata (atau maksimal 30% dari total panjang input) yang boleh diganti sesuai Confusion Map.
-4. Jika input adalah 1 kata tunggal yang sudah valid tanpa perlu spasi maupun koreksi (misal "BAYAM" atau "BALI"), kembalikan status "already_valid" dan suggestions [].
-5. Jika input berupa gabungan kata yang hanya butuh dipisah spasi atau dikoreksi hurufnya, kembalikan status "corrected" dengan maksimal 3 saran terbaik (huruf kapital semua, dipisah spasi).
-6. Jika deretan huruf terlalu acak dan tidak bisa membentuk kata/kalimat yang masuk akal setelah mengikuti Confusion Map (misal "XQZPMK"), WAJIB kembalikan status "no_match" dan suggestions [].
-''';
+  Future<String?>? _pendingRegistration;
 
   Future<AutocorrectResult> correctWord(String rawSequence) async {
-    final normalized = rawSequence.trim().toUpperCase();
-
-    // Lapis 1: Pre-filter lokal sebelum memanggil API
-    if (normalized.length < 2 || !RegExp(r'^[A-Z]+$').hasMatch(normalized)) {
-      return AutocorrectResult.noMatch(normalized);
+    final sequence = rawSequence.trim().toUpperCase();
+    final noMatch = AutocorrectResult.noMatch(sequence);
+    final baseUrl = _baseUrl;
+    if (!RegExp(r'^[A-Z]{2,120}$').hasMatch(sequence) ||
+        baseUrl == null ||
+        baseUrl.scheme != 'https' ||
+        baseUrl.host.isEmpty ||
+        baseUrl.userInfo.isNotEmpty) {
+      return noMatch;
     }
 
-    if (_cache.containsKey(normalized)) {
-      return _cache[normalized]!;
-    }
+    if (_cache[sequence] case final cached?) return cached;
 
-    if (_apiKey.isEmpty) {
-      return AutocorrectResult.noMatch(normalized);
-    }
-
-    final client = HttpClient()..connectionTimeout = _timeout;
     try {
-      final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/'
-        '$_model:generateContent?key=$_apiKey',
-      );
-
-      final request = await client.postUrl(uri).timeout(_timeout);
-      request.headers.contentType = ContentType.json;
-
-      final payload = {
-        'systemInstruction': {
-          'parts': [
-            {'text': _systemPrompt},
-          ],
-        },
-        'contents': [
-          {
-            'role': 'user',
-            'parts': [
-              {'text': 'Koreksi hasil deteksi huruf ini: "$normalized"'},
-            ],
-          },
-        ],
-        'generationConfig': {
-          'temperature': 0.0,
-          'responseMimeType': 'application/json',
-          'responseSchema': {
-            'type': 'OBJECT',
-            'properties': {
-              'status': {
-                'type': 'STRING',
-                'enum': ['corrected', 'already_valid', 'no_match'],
-              },
-              'suggestions': {
-                'type': 'ARRAY',
-                'items': {'type': 'STRING'},
-              },
-            },
-            'required': ['status', 'suggestions'],
-          },
-        },
-      };
-
-      request.add(utf8.encode(jsonEncode(payload)));
-
-      final response = await request.close().timeout(_timeout);
-      final body = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(_timeout);
-
-      if (response.statusCode != 200) {
-        debugPrint('Gemini error ${response.statusCode}: $body');
-        return AutocorrectResult.noMatch(normalized);
+      final token = await _installationToken(baseUrl);
+      if (token == null) return noMatch;
+      final endpoint = baseUrl.resolve('/v1/autocorrect');
+      var (statusCode, payload) = await _post(endpoint, {
+        'text': sequence,
+      }, token: token);
+      if (statusCode == 401) {
+        final renewedToken = await _installationToken(baseUrl, rejected: token);
+        if (renewedToken == null) return noMatch;
+        (statusCode, payload) = await _post(endpoint, {
+          'text': sequence,
+        }, token: renewedToken);
       }
+      if (statusCode != 200 || payload == null) return noMatch;
 
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
-      final candidates = decoded['candidates'] as List<dynamic>?;
-      if (candidates == null || candidates.isEmpty) {
-        return AutocorrectResult.noMatch(normalized);
-      }
-
-      final parts =
-          (candidates.first as Map<String, dynamic>)['content']?['parts']
-              as List<dynamic>?;
-      final jsonText = parts?.firstOrNull?['text'] as String?;
-      if (jsonText == null || jsonText.isEmpty) {
-        return AutocorrectResult.noMatch(normalized);
-      }
-
-      final resultMap = jsonDecode(jsonText) as Map<String, dynamic>;
-      final rawStatus = resultMap['status'] as String? ?? 'no_match';
-      final rawSuggestions = (resultMap['suggestions'] as List<dynamic>? ?? [])
-          .map(
-            (e) => e
-                .toString()
-                .trim()
-                .replaceAll(RegExp(r'\s+'), ' ')
-                .toUpperCase(),
-          )
-          .where((e) => e.isNotEmpty && e != normalized)
-          .toSet()
-          .take(3)
-          .toList(growable: false);
-
-      final status = switch (rawStatus) {
-        'corrected' when rawSuggestions.isNotEmpty =>
-          AutocorrectStatus.corrected,
+      final status = switch (payload['status']) {
+        'corrected' => AutocorrectStatus.corrected,
         'already_valid' => AutocorrectStatus.alreadyValid,
-        _ => AutocorrectStatus.noMatch,
+        'no_match' => AutocorrectStatus.noMatch,
+        _ => null,
       };
-
+      final suggestions = payload['suggestions'];
+      if (status == null || suggestions is! List) return noMatch;
       final result = AutocorrectResult(
         status: status,
-        original: normalized,
+        original: sequence,
         suggestions: status == AutocorrectStatus.corrected
-            ? rawSuggestions
+            ? suggestions.whereType<String>().take(3).toList(growable: false)
             : const [],
       );
-
-      _cache[normalized] = result;
+      _cache[sequence] = result;
       return result;
-    } on TimeoutException {
-      return AutocorrectResult.noMatch(normalized);
-    } on SocketException {
-      return AutocorrectResult.noMatch(normalized);
-    } catch (_) {
-      return AutocorrectResult.noMatch(normalized);
+    } on Exception {
+      return noMatch;
+    }
+  }
+
+  Future<String?> _installationToken(Uri baseUrl, {String? rejected}) {
+    return _pendingRegistration ??= _readOrRegister(
+      baseUrl,
+      rejected,
+    ).whenComplete(() => _pendingRegistration = null);
+  }
+
+  Future<String?> _readOrRegister(Uri baseUrl, String? rejected) async {
+    final token = await _preferences.getString(_tokenKey);
+    if (token != null && token != rejected && _tokenFormat.hasMatch(token)) {
+      return token;
+    }
+
+    final (statusCode, payload) = await _post(
+      baseUrl.resolve('/v1/installations'),
+      {},
+    );
+    final newToken = payload?['token'];
+    if (statusCode != 201 ||
+        newToken is! String ||
+        !_tokenFormat.hasMatch(newToken)) {
+      return null;
+    }
+    await _preferences.setString(_tokenKey, newToken);
+    return newToken;
+  }
+
+  Future<(int, Map<String, dynamic>?)> _post(
+    Uri uri,
+    Map<String, String> body, {
+    String? token,
+  }) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      return await _readReply(client, uri, body, token).timeout(
+        token == null
+            ? const Duration(seconds: 8)
+            : const Duration(seconds: 22),
+      );
     } finally {
       client.close(force: true);
     }
   }
 
-  void clearCache() => _cache.clear();
+  Future<(int, Map<String, dynamic>?)> _readReply(
+    HttpClient client,
+    Uri uri,
+    Map<String, String> body,
+    String? token,
+  ) async {
+    final request = await client.postUrl(uri);
+    request.followRedirects = false;
+    request.headers.contentType = ContentType.json;
+    if (token != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    }
+    request.write(jsonEncode(body));
+
+    final response = await request.close();
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      return (response.statusCode, null);
+    }
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > 4096) {
+        return (response.statusCode, null);
+      }
+      bytes.addAll(chunk);
+    }
+    final payload = jsonDecode(utf8.decode(bytes));
+    return (
+      response.statusCode,
+      payload is Map<String, dynamic> ? payload : null,
+    );
+  }
 }
