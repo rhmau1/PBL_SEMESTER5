@@ -60,6 +60,21 @@ String _translateDynamicText(String text) {
       'Active practice session · ',
     );
   }
+  final newLettersMatch = RegExp(r'^(\d+) huruf baru dipelajari$')
+      .firstMatch(text);
+  if (newLettersMatch != null) {
+    final count = int.parse(newLettersMatch[1]!);
+    return '$count new ${count == 1 ? 'letter' : 'letters'} learned';
+  }
+  final historyItemMatch = RegExp(
+    r'^(Latihan bebas|Foto kamera|Upload gambar|Deteksi sebelumnya) · (.+)$',
+  ).firstMatch(text);
+  if (historyItemMatch != null) {
+    final source = _englishTranslations[historyItemMatch[1]!];
+    if (source != null) {
+      return '$source · ${historyItemMatch[2]}';
+    }
+  }
   if (text.startsWith('Kuasai seluruh 24 huruf · sisa ')) {
     return text
         .replaceFirst(
@@ -335,6 +350,65 @@ const _englishTranslations = <String, String>{
   'KAMUS ISYARAT ASL': 'ASL SIGN DICTIONARY',
   'PANDUAN ASL': 'ASL GUIDE',
   'Huruf statis': 'Static letter',
+  'Kepalkan tangan, ibu jari di sisi luar.':
+      'Make a fist with your thumb on the outside.',
+  'Empat jari lurus rapat, ibu jari menutup telapak.': 'Hold four fingers straight and together, with your thumb across your palm.',
+  'Lengkungkan semua jari seperti bentuk huruf C.':
+      'Curve all your fingers into the shape of the letter C.',
+  'Telunjuk ke atas, ujung jari lain bertemu ibu jari.': 'Point your index finger up and bring the other fingertips to your thumb.',
+  'Tekuk semua jari ke telapak, ibu jari di depannya.':
+      'Curl all your fingers into your palm, with your thumb in front.',
+  'Telunjuk dan ibu jari membentuk lingkaran; tiga jari ke atas.': 'Make a circle with your index finger and thumb; point the other three fingers up.',
+  'Telunjuk dan ibu jari mengarah ke samping, jari lain ditekuk.': 'Point your index finger and thumb sideways, with the other fingers curled.',
+  'Telunjuk dan jari tengah rapat mengarah ke samping.':
+      'Point your index and middle fingers sideways, held together.',
+  'Kelingking ke atas, jari lainnya mengepal.':
+      'Point your little finger up and curl the other fingers into a fist.',
+  'Mulai dari bentuk I lalu gerakkan kelingking membentuk J.':
+      'Start with the I handshape, then move your little finger to trace a J.',
+  'Telunjuk dan jari tengah terbuka; ibu jari di antaranya.':
+      'Spread your index and middle fingers, with your thumb between them.',
+  'Telunjuk ke atas dan ibu jari ke samping membentuk L.':
+      'Point your index finger up and thumb sideways to form an L.',
+  'Ibu jari terselip di bawah tiga jari yang ditekuk.':
+      'Tuck your thumb under three curled fingers.',
+  'Ibu jari terselip di bawah dua jari yang ditekuk.':
+      'Tuck your thumb under two curled fingers.',
+  'Semua ujung jari bertemu ibu jari membentuk O.':
+      'Bring all your fingertips to your thumb to form an O.',
+  'Bentuk K diputar hingga mengarah ke bawah.':
+      'Rotate the K handshape so it points downward.',
+  'Bentuk G diputar hingga mengarah ke bawah.':
+      'Rotate the G handshape so it points downward.',
+  'Telunjuk dan jari tengah ke atas lalu disilangkan.':
+      'Point your index and middle fingers up and cross them.',
+  'Kepalkan tangan, ibu jari melintang di depan jari.':
+      'Make a fist with your thumb crossing in front of your fingers.',
+  'Kepalkan tangan, ibu jari keluar di antara telunjuk dan jari tengah.':
+      'Make a fist with your thumb between your index and middle fingers.',
+  'Telunjuk dan jari tengah lurus serta rapat.':
+      'Hold your index and middle fingers straight and together.',
+  'Telunjuk dan jari tengah lurus serta terbuka.':
+      'Hold your index and middle fingers straight and apart.',
+  'Telunjuk, tengah, dan manis lurus serta terbuka.':
+      'Hold your index, middle, and ring fingers straight and apart.',
+  'Telunjuk ditekuk seperti kait, jari lain mengepal.':
+      'Curl your index finger like a hook and make a fist with the others.',
+  'Ibu jari dan kelingking terbuka, tiga jari lain ditekuk.':
+      'Extend your thumb and little finger while curling the other three.',
+  'Gunakan telunjuk untuk menggambar bentuk Z di udara.':
+      'Use your index finger to trace a Z in the air.',
+  'Foto kamera': 'Camera photo',
+  'Deteksi sebelumnya': 'Previous detection',
+  'Pelajari 5 huruf alfabet.': 'Learn 5 letters of the alphabet.',
+  'Pelajari 15 huruf alfabet.': 'Learn 15 letters of the alphabet.',
+  'Kuasai seluruh 24 huruf alfabet.': 'Master all 24 letters of the alphabet.',
+  'Kuasai seluruh 24 huruf + streak 7 hari.':
+      'Master all 24 letters and maintain a 7-day streak.',
+  'Kamu telah mempelajari 5 huruf alfabet. Selangkah lebih dekat untuk berkomunikasi dengan lancar.': 'You have learned 5 letters of the alphabet. You are one step closer to communicating fluently.',
+  'Kamu telah mempelajari 15 huruf alfabet. Itu 15 cara baru untuk terhubung.': 'You have learned 15 letters of the alphabet. That is 15 new ways to connect.',
+  'Kamu telah mempelajari seluruh 24 huruf alfabet. Dedikasi dan penguasaan sejati!': 'You have learned all 24 letters of the alphabet. That is true dedication and mastery!',
+  'Kamu telah menguasai seluruh 24 huruf dan mempertahankan streak 7 hari. Sungguh pencapaian legendaris!': 'You have mastered all 24 letters and maintained a 7-day streak. What a legendary achievement!',
   'Kenali kawan belajarmu. Setiap lencana merayakan satu langkah maju.':
       'Meet your learning companion. Every badge celebrates a step forward.',
   'Keyakinan model adalah skor prediksi, bukan jaminan hasil pasti benar.':

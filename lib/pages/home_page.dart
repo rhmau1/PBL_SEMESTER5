@@ -130,9 +130,8 @@ class HomePage extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => LearningProgressPage(
-          onContinueLearning: () => onNavigate(1),
-        ),
+        builder: (_) =>
+            LearningProgressPage(onContinueLearning: () => onNavigate(1)),
       ),
     );
   }
@@ -143,9 +142,7 @@ class HomePage extends StatelessWidget {
     } else {
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => GuidePage(onNavigate: onNavigate),
-        ),
+        MaterialPageRoute(builder: (_) => GuidePage(onNavigate: onNavigate)),
       );
     }
   }
@@ -315,6 +312,7 @@ class _IndonesianFlag extends StatelessWidget {
       width: 28,
       height: 18,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: ColoredBox(color: Color(0xFFFF0000))),
           Expanded(child: ColoredBox(color: Colors.white)),
@@ -335,6 +333,7 @@ class _UnitedStatesFlag extends StatelessWidget {
       child: Stack(
         children: [
           Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: List.generate(
               13,
               (index) => Expanded(
@@ -705,11 +704,7 @@ class _GuideAction extends StatelessWidget {
                   color: HomePage._paleBlue,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(
-                  Icons.auto_stories_rounded,
-                  color: blue,
-                  size: 24,
-                ),
+                child: Icon(Icons.auto_stories_rounded, color: blue, size: 24),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -778,11 +773,7 @@ class _GamificationAction extends StatelessWidget {
                   color: HomePage._paleBlue,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(
-                  Icons.military_tech_rounded,
-                  color: blue,
-                  size: 26,
-                ),
+                child: Icon(Icons.military_tech_rounded, color: blue, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
