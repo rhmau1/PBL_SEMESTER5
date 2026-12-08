@@ -232,8 +232,19 @@ void main() {
               widget is ColoredBox && widget.color == const Color(0xFFB22234),
         ),
       );
+      final flagOutlines = find.descendant(
+        of: find.byKey(const ValueKey('language-id')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.position == DecorationPosition.foreground &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).border != null,
+        ),
+      );
       expect(tester.getSize(indonesianRed).width, greaterThan(0));
       expect(tester.getSize(americanRedStripes.first).width, greaterThan(0));
+      expect(flagOutlines, findsOneWidget);
       Semantics languageButton(String key) => tester.widget<Semantics>(
         find
             .descendant(
