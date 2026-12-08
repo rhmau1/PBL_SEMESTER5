@@ -59,7 +59,6 @@ class _MyAppState extends State<MyApp> {
     const blue = Color(0xFF2864F0);
     final home = HomeShell(
       cameraEnabled: widget.cameraEnabled,
-      languageCode: _languageCode,
       onLanguageChanged: _setLanguage,
     );
     return MaterialApp(
@@ -110,12 +109,10 @@ class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({
     super.key,
     required this.cameraEnabled,
-    required this.languageCode,
     required this.onLanguageChanged,
   });
 
   final bool cameraEnabled;
-  final String languageCode;
   final ValueChanged<String> onLanguageChanged;
 
   @override
@@ -146,11 +143,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final languageCode = appLanguageCode(context);
     final page = switch (_selectedIndex) {
       0 => HomePage(
         onNavigate: _navigate,
         onUploadTap: _openUpload,
-        languageCode: widget.languageCode,
+        languageCode: languageCode,
         onLanguageChanged: widget.onLanguageChanged,
       ),
       1 => DetectionPage(

@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_language/main.dart';
+import 'package:sign_language/models/badge_item.dart';
 import 'package:sign_language/models/history_item.dart';
+import 'package:sign_language/models/sign_guide_item.dart';
 import 'package:sign_language/providers/history_provider.dart';
 import 'package:sign_language/screens/camera_screen.dart';
 import 'package:sign_language/services/database_helper.dart';
@@ -113,6 +115,48 @@ void main() {
       translateAppText('Lanjut Latihan · Huruf K–O', 'en'),
       'Continue Practice · Letters K–O',
     );
+    expect(
+      translateAppText('5 huruf baru dipelajari', 'en'),
+      '5 new letters learned',
+    );
+    expect(
+      translateAppText(
+        'Kamu telah mempelajari 15 huruf alfabet. Itu 15 cara baru untuk terhubung.',
+        'en',
+      ),
+      'You have learned 15 letters of the alphabet. That is 15 new ways to connect.',
+    );
+    expect(
+      translateAppText('Pelajari 15 huruf alfabet.', 'en'),
+      'Learn 15 letters of the alphabet.',
+    );
+    expect(
+      translateAppText('Kepalkan tangan, ibu jari di sisi luar.', 'en'),
+      'Make a fist with your thumb on the outside.',
+    );
+    expect(
+      translateAppText('Upload gambar · 2026-12-07 23:08:33', 'en'),
+      'Uploaded image · 2026-12-07 23:08:33',
+    );
+    for (final item in signGuideItems) {
+      expect(
+        translateAppText(item.instruction, 'en'),
+        isNot(item.instruction),
+        reason: 'Sign guide instruction for ${item.letter} must be translated',
+      );
+    }
+    for (final badge in BadgeItem.allBadges) {
+      expect(
+        translateAppText(badge.requirement, 'en'),
+        isNot(badge.requirement),
+        reason: 'Requirement for ${badge.id} must be translated',
+      );
+      expect(
+        translateAppText(badge.description, 'en'),
+        isNot(badge.description),
+        reason: 'Description for ${badge.id} must be translated',
+      );
+    }
     expect(translateAppText('Sumber Media', 'id'), 'Sumber Media');
   });
 
@@ -158,45 +202,112 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('language flag buttons update the app UI and save the selection', (
-    tester,
-  ) async {
-    await _showApp(tester);
-    expect(find.text('Deteksi Kamera'), findsOneWidget);
+  testWidgets(
+    'language flag buttons update the app UI and save the selection',
+    (tester) async {
+      final store = _ShellHistoryStore();
+      await store.insertHistory(
+        const HistoryItem(
+          gesture: 'A',
+          accuracy: '90%',
+          date: '2026-12-07',
+          time: '23:08:33',
+          source: 'upload',
+          modelId: 'svm_hog',
+        ),
+      );
+      await _showApp(tester, store: store);
+      expect(find.text('Deteksi Kamera'), findsOneWidget);
+      final indonesianRed = find.descendant(
+        of: find.byKey(const ValueKey('language-id')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox && widget.color == const Color(0xFFFF0000),
+        ),
+      );
+      final americanRedStripes = find.descendant(
+        of: find.byKey(const ValueKey('language-en')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox && widget.color == const Color(0xFFB22234),
+        ),
+      );
+      final flagOutlines = find.descendant(
+        of: find.byKey(const ValueKey('language-id')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.position == DecorationPosition.foreground &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).border != null,
+        ),
+      );
+      expect(tester.getSize(indonesianRed).width, greaterThan(0));
+      expect(tester.getSize(americanRedStripes.first).width, greaterThan(0));
+      expect(flagOutlines, findsOneWidget);
+      Semantics languageButton(String key) => tester.widget<Semantics>(
+        find
+            .descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(languageButton('language-id').properties.selected, isTrue);
+      expect(languageButton('language-en').properties.selected, isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('language-en')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('language-en')));
+      await tester.pumpAndSettle();
 
-    expect(_renderedText('Camera Detection'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
-    expect(translateAppText('Semua deteksi', 'en'), 'All detections');
-    expect(translateAppText('Kamera', 'en'), 'Camera');
-    expect(translateAppText('Upload gambar', 'en'), 'Uploaded image');
-    expect(translateAppText('PANDUAN ASL', 'en'), 'ASL GUIDE');
-    expect(
-      translateAppText('Sesi latihan aktif · 1 item', 'en'),
-      'Active practice session · 1 item',
-    );
-    expect(
-      translateAppText('Sesi latihan aktif · 23 item', 'en'),
-      'Active practice session · 23 items',
-    );
-    expect(
-      translateAppText('Memproses gambar 2...', 'en'),
-      'Processing image 2...',
-    );
-    await tester.tap(find.text('Dictionary'));
-    await tester.pumpAndSettle();
-    expect(_renderedText('Sign Dictionary'), findsOneWidget);
-    await tester.tap(find.text('Home'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('language-id')));
-    await tester.pumpAndSettle();
-    expect(_renderedText('Deteksi Kamera'), findsOneWidget);
-    final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getString(languagePreferenceKey), 'id');
-    expect(tester.takeException(), isNull);
-  });
+      expect(_renderedText('Camera Detection'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
+      expect(languageButton('language-id').properties.selected, isFalse);
+      expect(languageButton('language-en').properties.selected, isTrue);
+      expect(translateAppText('Semua deteksi', 'en'), 'All detections');
+      expect(translateAppText('Kamera', 'en'), 'Camera');
+      expect(translateAppText('Upload gambar', 'en'), 'Uploaded image');
+      expect(translateAppText('PANDUAN ASL', 'en'), 'ASL GUIDE');
+      expect(
+        translateAppText('Sesi latihan aktif · 1 item', 'en'),
+        'Active practice session · 1 item',
+      );
+      expect(
+        translateAppText('Sesi latihan aktif · 23 item', 'en'),
+        'Active practice session · 23 items',
+      );
+      expect(
+        translateAppText('Memproses gambar 2...', 'en'),
+        'Processing image 2...',
+      );
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      expect(
+        _renderedText('Uploaded image · 2026-12-07 23:08:33'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Dictionary'));
+      await tester.pumpAndSettle();
+      expect(_renderedText('Sign Dictionary'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('dictionary-letter-A')));
+      await tester.pumpAndSettle();
+      expect(
+        _renderedText('Make a fist with your thumb on the outside.'),
+        findsOneWidget,
+      );
+      await tester.tap(_renderedText('Got it'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('language-id')));
+      await tester.pumpAndSettle();
+      expect(_renderedText('Deteksi Kamera'), findsOneWidget);
+      expect(languageButton('language-id').properties.selected, isTrue);
+      expect(languageButton('language-en').properties.selected, isFalse);
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getString(languagePreferenceKey), 'id');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Home upload action opens the Upload detection mode', (
     tester,

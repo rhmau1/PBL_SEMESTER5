@@ -130,9 +130,8 @@ class HomePage extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => LearningProgressPage(
-          onContinueLearning: () => onNavigate(1),
-        ),
+        builder: (_) =>
+            LearningProgressPage(onContinueLearning: () => onNavigate(1)),
       ),
     );
   }
@@ -143,9 +142,7 @@ class HomePage extends StatelessWidget {
     } else {
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => GuidePage(onNavigate: onNavigate),
-        ),
+        MaterialPageRoute(builder: (_) => GuidePage(onNavigate: onNavigate)),
       );
     }
   }
@@ -314,11 +311,20 @@ class _IndonesianFlag extends StatelessWidget {
     return const SizedBox(
       width: 28,
       height: 18,
-      child: Column(
-        children: [
-          Expanded(child: ColoredBox(color: Color(0xFFFF0000))),
-          Expanded(child: ColoredBox(color: Colors.white)),
-        ],
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.fromBorderSide(
+            BorderSide(color: Color(0xFFB8C2D3), width: 0.6),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: ColoredBox(color: Color(0xFFFF0000))),
+            Expanded(child: ColoredBox(color: Colors.white)),
+          ],
+        ),
       ),
     );
   }
@@ -332,47 +338,58 @@ class _UnitedStatesFlag extends StatelessWidget {
     return SizedBox(
       width: 28,
       height: 18,
-      child: Stack(
-        children: [
-          Column(
-            children: List.generate(
-              13,
-              (index) => Expanded(
-                child: ColoredBox(
-                  color: index.isEven ? const Color(0xFFB22234) : Colors.white,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.fromBorderSide(
+            const BorderSide(color: Color(0xFFB8C2D3), width: 0.6),
+          ),
+        ),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: List.generate(
+                13,
+                (index) => Expanded(
+                  child: ColoredBox(
+                    color: index.isEven
+                        ? const Color(0xFFB22234)
+                        : Colors.white,
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            top: 0,
-            width: 12,
-            height: 10,
-            child: ColoredBox(
-              color: const Color(0xFF3C3B6E),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(
-                  3,
-                  (_) => Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(
-                      3,
-                      (_) => const DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 12,
+              height: 10,
+              child: ColoredBox(
+                color: const Color(0xFF3C3B6E),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(
+                    3,
+                    (_) => Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: List.generate(
+                        3,
+                        (_) => const DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: SizedBox(width: 1.2, height: 1.2),
                         ),
-                        child: SizedBox(width: 1.2, height: 1.2),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -705,11 +722,7 @@ class _GuideAction extends StatelessWidget {
                   color: HomePage._paleBlue,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(
-                  Icons.auto_stories_rounded,
-                  color: blue,
-                  size: 24,
-                ),
+                child: Icon(Icons.auto_stories_rounded, color: blue, size: 24),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -778,11 +791,7 @@ class _GamificationAction extends StatelessWidget {
                   color: HomePage._paleBlue,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(
-                  Icons.military_tech_rounded,
-                  color: blue,
-                  size: 26,
-                ),
+                child: Icon(Icons.military_tech_rounded, color: blue, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
