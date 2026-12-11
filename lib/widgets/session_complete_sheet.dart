@@ -58,29 +58,33 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
 
     // Detect unique supported letters from this session (A..Y excluding J, Z)
     final supportedSet = GamificationProgress.supportedAlphabet.toSet();
-    final sessionUniqueLetters = widget.displayedPredictions
-        .map((s) => s.toUpperCase())
-        .where((s) => supportedSet.contains(s))
+    final detectedLetters = widget.displayedPredictions
+        .map((s) => s.trim().toUpperCase())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final sessionUniqueLetters = detectedLetters
+        .where(supportedSet.contains)
         .toSet()
         .toList();
 
-    // Letters to display in chips row (fallback to representative letters if empty)
-    final lettersToShow = sessionUniqueLetters.isNotEmpty
-        ? sessionUniqueLetters.take(5).toList()
-        : (widget.displayedPredictions.isNotEmpty
-            ? widget.displayedPredictions
-                .where((s) => supportedSet.contains(s.toUpperCase()))
-                .take(5)
-                .toList()
-            : ['K', 'L', 'M', 'N', 'O']);
+    // Display all detected letters in sequence; fall back to representative
+    // letters only when no predictions were passed.
+    final lettersToShow = detectedLetters.isNotEmpty
+        ? detectedLetters
+        : ['K', 'L', 'M', 'N', 'O'];
+    final learnedSessionCount = sessionUniqueLetters.isNotEmpty
+        ? sessionUniqueLetters.length
+        : lettersToShow.length;
 
     // Letter progress text based on 24 letters
     final currentTotalLearned = progress.practicedLetters.length;
-    final prevLettersCount =
-        (currentTotalLearned - lettersToShow.length).clamp(0, 24);
+    final prevLettersCount = (currentTotalLearned - learnedSessionCount).clamp(
+      0,
+      24,
+    );
     final progressPercentage = progress.percentageLetters > 0
         ? progress.percentageLetters
-        : ((lettersToShow.length / 24) * 100).round();
+        : ((learnedSessionCount / 24) * 100).round();
 
     // Badge to feature in card
     final unlockedBadges = progress.unlockedBadges;
@@ -241,7 +245,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${lettersToShow.length} huruf baru dipelajari',
+                        '$learnedSessionCount huruf baru dipelajari',
                         style: TextStyle(
                           color: colors.onSurface,
                           fontSize: 15,
@@ -260,7 +264,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '${currentTotalLearned > 0 ? currentTotalLearned : lettersToShow.length} / 24',
+                          '${currentTotalLearned > 0 ? currentTotalLearned : learnedSessionCount} / 24',
                           style: TextStyle(
                             color: isDarkMode
                                 ? colors.onPrimaryContainer
@@ -274,12 +278,12 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Letter Chips spanning row
-                  Row(
-                    children: lettersToShow.map((letter) {
-                      return Expanded(
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                  // Letter Chips (all detected letters in order, wrapping cleanly)
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      Widget buildChip(String letter, {double? width}) {
+                        return Container(
+                          width: width,
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           decoration: BoxDecoration(
                             color: isDarkMode
@@ -298,9 +302,39 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
+                        );
+                      }
+
+                      if (lettersToShow.length <= 5) {
+                        return Row(
+                          children: [
+                            for (var i = 0; i < lettersToShow.length; i++)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  child: buildChip(lettersToShow[i]),
+                                ),
+                              ),
+                          ],
+                        );
+                      }
+                      const spacing = 6.0;
+                      const columns = 5;
+                      final chipWidth =
+                          ((constraints.maxWidth - spacing * (columns - 1)) /
+                                  columns)
+                              .clamp(36.0, double.infinity);
+                      return Wrap(
+                        spacing: spacing,
+                        runSpacing: spacing,
+                        children: [
+                          for (final letter in lettersToShow)
+                            buildChip(letter, width: chipWidth),
+                        ],
                       );
-                    }).toList(),
+                    },
                   ),
                   const SizedBox(height: 12),
 
@@ -309,7 +343,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                     child: LinearProgressIndicator(
                       value: currentTotalLearned > 0
                           ? (currentTotalLearned / 24).clamp(0.0, 1.0)
-                          : (lettersToShow.length / 24).clamp(0.0, 1.0),
+                          : (learnedSessionCount / 24).clamp(0.0, 1.0),
                       minHeight: 6,
                       backgroundColor: isDarkMode
                           ? colors.surfaceContainerHighest
@@ -319,7 +353,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Kemajuan alfabet: $prevLettersCount → ${currentTotalLearned > 0 ? currentTotalLearned : lettersToShow.length} huruf · $progressPercentage% selesai',
+                    'Kemajuan alfabet: $prevLettersCount → ${currentTotalLearned > 0 ? currentTotalLearned : learnedSessionCount} huruf · $progressPercentage% selesai',
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
                       fontSize: 12,

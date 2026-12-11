@@ -283,6 +283,52 @@ void main() {
       );
       expect(find.text('Mustahil'), findsOneWidget);
     });
+
+    testWidgets('session completion sheet shows all detected letters without 5-letter limit', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            historyStoreProvider.overrideWithValue(_FakeHistoryStore()),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SessionCompleteSheet(
+                displayedPredictions: [
+                  'S',
+                  'A',
+                  'Y',
+                  'A',
+                  'L',
+                  'A',
+                  'P',
+                  'A',
+                  'R',
+                ],
+                target: '',
+                validationCorrect: 0,
+                validationTotal: 0,
+                validationAccuracy: 0,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('6 huruf baru dipelajari'), findsOneWidget);
+      final wrap = find.byType(Wrap);
+      expect(wrap, findsOneWidget);
+      final chipLetters = tester
+          .widgetList<RichText>(
+            find.descendant(of: wrap, matching: find.byType(RichText)),
+          )
+          .map((widget) => widget.text.toPlainText(includeSemanticsLabels: false))
+          .toList();
+      expect(chipLetters, ['S', 'A', 'Y', 'A', 'L', 'A', 'P', 'A', 'R']);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('LearningProgressPage UI Tests', () {
