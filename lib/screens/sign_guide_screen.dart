@@ -151,6 +151,7 @@ class _LetterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Material(
       key: ValueKey('dictionary-letter-${item.letter}'),
       color: colors.surfaceContainerLow,
@@ -172,13 +173,17 @@ class _LetterCard extends StatelessWidget {
                           ? Container(
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFF8E9),
+                                color: isDarkMode
+                                    ? const Color(0xFF2E2412)
+                                    : const Color(0xFFFFF8E9),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 item.letter,
-                                style: const TextStyle(
-                                  color: Color(0xFF9A4D12),
+                                style: TextStyle(
+                                  color: isDarkMode
+                                      ? const Color(0xFFFFD580)
+                                      : const Color(0xFF9A4D12),
                                   fontSize: 40,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -246,194 +251,241 @@ class _LetterCard extends StatelessWidget {
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFFF4F7FC),
-      builder: (context) => SingleChildScrollView(
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    _DetailBadge(
-                      text: 'PANDUAN ASL',
-                      background: const Color(0xFFEAF0FF),
-                      foreground: const Color(0xFF2864F0),
-                    ),
-                    const SizedBox(width: 8),
-                    _DetailBadge(
-                      text: item.requiresMotion ? 'Gerakan' : 'Huruf statis',
-                      background: item.requiresMotion
-                          ? const Color(0xFFFFF1D6)
-                          : const Color(0xFFE3F8EF),
-                      foreground: item.requiresMotion
-                          ? const Color(0xFF92610A)
-                          : const Color(0xFF00A879),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: translateAppText(
-                        'Tutup',
-                        appLanguageCode(context),
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF7585A2),
-                      ),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (item.imageAsset != null)
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x140E2343),
-                          blurRadius: 16,
-                          offset: Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(
-                        item.imageAsset!,
-                        width: double.infinity,
-                        height: 240,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    width: double.infinity,
-                    height: 200,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF8E9),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Text(
-                      '${item.letter} · membutuhkan gerakan',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFF9A4D12),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(17),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE5EBF4)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+        return SingleChildScrollView(
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEAF0FF),
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Text(
-                              item.letter,
-                              style: const TextStyle(
-                                color: Color(0xFF2864F0),
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Bentuk tangan huruf ${item.letter}',
-                                  style: const TextStyle(
-                                    color: Color(0xFF172642),
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'American Sign Language (ASL)',
-                                  style: TextStyle(
-                                    color: Color(0xFF2864F0),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      _DetailBadge(
+                        text: 'PANDUAN ASL',
+                        background: isDarkMode
+                            ? colors.primaryContainer
+                            : const Color(0xFFEAF0FF),
+                        foreground: isDarkMode
+                            ? colors.onPrimaryContainer
+                            : const Color(0xFF2864F0),
+                      ),
+                      const SizedBox(width: 8),
+                      _DetailBadge(
+                        text: item.requiresMotion ? 'Gerakan' : 'Huruf statis',
+                        background: item.requiresMotion
+                            ? (isDarkMode
+                                  ? const Color(0xFF3A2D12)
+                                  : const Color(0xFFFFF1D6))
+                            : (isDarkMode
+                                  ? const Color(0xFF103528)
+                                  : const Color(0xFFE3F8EF)),
+                        foreground: item.requiresMotion
+                            ? (isDarkMode
+                                  ? const Color(0xFFFFD580)
+                                  : const Color(0xFF92610A))
+                            : (isDarkMode
+                                  ? const Color(0xFF6FE3B9)
+                                  : const Color(0xFF00A879)),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: translateAppText(
+                          'Tutup',
+                          appLanguageCode(context),
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        style: IconButton.styleFrom(
+                          backgroundColor: isDarkMode
+                              ? colors.surfaceContainerHighest
+                              : Colors.white,
+                          foregroundColor: colors.onSurfaceVariant,
+                        ),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (item.imageAsset != null)
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: isDarkMode
+                            ? colors.surfaceContainerLow
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: isDarkMode
+                            ? Border.all(color: colors.outlineVariant)
+                            : null,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x140E2343),
+                            blurRadius: 16,
+                            offset: Offset(0, 6),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        item.instruction,
-                        style: const TextStyle(
-                          color: Color(0xFF52627D),
-                          fontSize: 15,
-                          height: 1.5,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.asset(
+                          item.imageAsset!,
+                          width: double.infinity,
+                          height: 240,
+                          fit: BoxFit.cover,
                         ),
                       ),
-                      if (item.requiresMotion) ...[
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Model saat ini tidak mengenali huruf ini.',
-                          style: TextStyle(
-                            color: Color(0xFF9A4D12),
-                            fontWeight: FontWeight.w700,
-                          ),
+                    )
+                  else
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isDarkMode
+                            ? const Color(0xFF2E2412)
+                            : const Color(0xFFFFF8E9),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Text(
+                        '${item.letter} · membutuhkan gerakan',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isDarkMode
+                              ? const Color(0xFFFFD580)
+                              : const Color(0xFF9A4D12),
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.pop(context),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFEAF0FF),
-                      foregroundColor: const Color(0xFF2864F0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
                       ),
                     ),
-                    icon: const Icon(Icons.check_circle_rounded),
-                    label: const Text('Paham'),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(17),
+                    decoration: BoxDecoration(
+                      color: isDarkMode
+                          ? colors.surfaceContainerLow
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isDarkMode
+                            ? colors.outlineVariant
+                            : const Color(0xFFE5EBF4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: isDarkMode
+                                    ? colors.primaryContainer
+                                    : const Color(0xFFEAF0FF),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Text(
+                                item.letter,
+                                style: TextStyle(
+                                  color: isDarkMode
+                                      ? colors.onPrimaryContainer
+                                      : const Color(0xFF2864F0),
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Bentuk tangan huruf ${item.letter}',
+                                    style: TextStyle(
+                                      color: colors.onSurface,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'American Sign Language (ASL)',
+                                    style: TextStyle(
+                                      color: isDarkMode
+                                          ? colors.primary
+                                          : const Color(0xFF2864F0),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          item.instruction,
+                          style: TextStyle(
+                            color: isDarkMode
+                                ? colors.onSurfaceVariant
+                                : const Color(0xFF52627D),
+                            fontSize: 15,
+                            height: 1.5,
+                          ),
+                        ),
+                        if (item.requiresMotion) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Model saat ini tidak mengenali huruf ini.',
+                            style: TextStyle(
+                              color: isDarkMode
+                                  ? const Color(0xFFFFD580)
+                                  : const Color(0xFF9A4D12),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.pop(context),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: isDarkMode
+                            ? colors.primaryContainer
+                            : const Color(0xFFEAF0FF),
+                        foregroundColor: isDarkMode
+                            ? colors.onPrimaryContainer
+                            : const Color(0xFF2864F0),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                      ),
+                      icon: const Icon(Icons.check_circle_rounded),
+                      label: const Text('Paham'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
