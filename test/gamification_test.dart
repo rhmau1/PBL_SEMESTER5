@@ -9,6 +9,8 @@ import 'package:sign_language/pages/badges_page.dart';
 import 'package:sign_language/pages/learning_progress_page.dart';
 import 'package:sign_language/providers/history_provider.dart';
 import 'package:sign_language/services/database_helper.dart';
+import 'package:sign_language/widgets/badge_unlocked_dialog.dart';
+import 'package:sign_language/widgets/session_complete_sheet.dart';
 
 class _FakeHistoryStore implements HistoryStore {
   final List<HistoryItem> rows;
@@ -117,6 +119,100 @@ void main() {
   });
 
   group('BadgesPage UI Tests', () {
+    testWidgets('achievement detail sheet follows the dark theme', (
+      tester,
+    ) async {
+      final theme = ThemeData.dark();
+      final progress = GamificationProgress.fromHistory([
+        HistoryItem.fromDetection(
+          gesture: 'A',
+          confidence: 0.95,
+          source: 'video',
+        ),
+      ]);
+      final badge = progress.unlockedBadges.first;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => BadgeUnlockedDialog.show(
+                  context,
+                  badge: badge,
+                  progress: progress,
+                ),
+                child: const Text('Open achievement'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open achievement'));
+      await tester.pumpAndSettle();
+
+      final sheetMaterial = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byType(BadgeUnlockedDialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(sheetMaterial.color, theme.colorScheme.surface);
+      expect(
+        tester.widget<Text>(find.text('Detail Pencapaian')).style?.color,
+        theme.colorScheme.onSurface,
+      );
+    });
+
+    testWidgets('session completion cards follow the dark theme', (
+      tester,
+    ) async {
+      final theme = ThemeData.dark();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            historyStoreProvider.overrideWithValue(_FakeHistoryStore()),
+          ],
+          child: MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: SessionCompleteSheet(
+                displayedPredictions: const ['A'],
+                target: '',
+                validationCorrect: 0,
+                validationTotal: 0,
+                validationAccuracy: 0,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final learnedCard = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text('1 huruf baru dipelajari'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(
+        (learnedCard.decoration! as BoxDecoration).color,
+        theme.colorScheme.surfaceContainerLow,
+      );
+      expect(
+        tester
+            .widget<Text>(find.text('Lihat seberapa jauh kamu berkembang!'))
+            .style
+            ?.color,
+        theme.colorScheme.onSurface,
+      );
+    });
+
     testWidgets('renders all 5 badges and progress metrics', (tester) async {
       final items = [
         HistoryItem.fromDetection(
@@ -231,6 +327,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.textContaining('Lihat semua'));
+      await tester.pumpAndSettle();
       expect(find.text('Lencana Pencapaian'), findsOneWidget);
       expect(find.textContaining('Lihat semua'), findsOneWidget);
 

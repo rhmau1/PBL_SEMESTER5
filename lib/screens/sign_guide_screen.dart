@@ -7,8 +7,7 @@ class SignGuideScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF172642);
-    const muted = Color(0xFF7585A2);
+    final colors = Theme.of(context).colorScheme;
     return CustomScrollView(
       key: const PageStorageKey('sign-guide'),
       slivers: [
@@ -24,13 +23,13 @@ class SignGuideScreen extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF0FF),
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(30),
                   ),
-                  child: const Text(
+                  child: Text(
                     'KAMUS ISYARAT ASL',
                     style: TextStyle(
-                      color: Color(0xFF2864F0),
+                      color: colors.onPrimaryContainer,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.4,
@@ -40,17 +39,17 @@ class SignGuideScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   'Rumus Sign Language',
-                  style: const TextStyle(
-                    color: ink,
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontSize: 27,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Pilih huruf untuk melihat cara membentuk ejaan jari ASL secara presisi.',
-                  style: TextStyle(color: muted, height: 1.5),
+                  style: TextStyle(color: colors.onSurfaceVariant, height: 1.5),
                 ),
                 const SizedBox(height: 18),
                 const _MotionNotice(),
@@ -84,9 +83,10 @@ class _MotionNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
@@ -117,10 +117,10 @@ class _MotionNotice extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Catatan gestur dinamis',
                     style: TextStyle(
-                      color: Color(0xFF172642),
+                      color: colors.onSurface,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -128,7 +128,7 @@ class _MotionNotice extends StatelessWidget {
                   Text(
                     'Huruf J dan Z memakai gerakan, sehingga belum dinilai oleh model gambar statis.',
                     style: TextStyle(
-                      color: Color(0xFF9A4D12),
+                      color: colors.onSurfaceVariant,
                       fontSize: 12,
                       height: 1.4,
                     ),
@@ -150,9 +150,10 @@ class _LetterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
       key: ValueKey('dictionary-letter-${item.letter}'),
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(18),
       elevation: 2,
       child: InkWell(
@@ -225,8 +226,8 @@ class _LetterCard extends StatelessWidget {
               Center(
                 child: Text(
                   item.letter,
-                  style: const TextStyle(
-                    color: Color(0xFF172642),
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
                   ),

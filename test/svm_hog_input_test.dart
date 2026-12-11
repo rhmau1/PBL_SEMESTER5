@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:sign_language/services/sign_classifier.dart';
@@ -65,7 +65,13 @@ void main() {
     final image = img.Image(width: 96, height: 96, numChannels: 1);
     final result = SvmHogInput.prepareHandCrops(image);
     expect(result.crops, isEmpty);
-    expect(result.rejection, contains('kurang kontras'));
+    expect(result.rejection, 'Area tangan tidak terdeteksi dengan jelas.');
+
+    final tiny = SvmHogInput.prepareHandCrops(
+      img.Image(width: 24, height: 24, numChannels: 1),
+    );
+    expect(tiny.crops, isEmpty);
+    expect(tiny.rejection, 'Resolusi foto terlalu kecil.');
   });
 
   test('compensates for smooth lighting on photos', () {
@@ -81,12 +87,14 @@ void main() {
       includePhotoChecks: true,
       correctUnevenLighting: false,
     );
-    expect(baseline.rejection, contains('Tepi foto terlalu bervariasi'));
+    expect(baseline.rejection, isNull);
+    expect(baseline.crops, isNotEmpty);
     final corrected = SvmHogInput.prepareHandCrops(
       image,
       includePhotoChecks: true,
     );
     expect(corrected.rejection, isNull);
+    expect(corrected.crops.first, isNot(orderedEquals(baseline.crops.first)));
     expect(corrected.crops.first[32 * 64 + 32], lessThan(100));
     expect(corrected.crops.first.first, greaterThan(150));
   });
@@ -98,7 +106,7 @@ void main() {
     }
     final sharp = SvmHogInput.prepareHandCrops(image, includePhotoChecks: true);
     expect(sharp.crops, isEmpty);
-    expect(sharp.rejection, contains('kurang kontras'));
+    expect(sharp.rejection, 'Area tangan tidak terdeteksi dengan jelas.');
     for (final pixel in image) {
       pixel.r = (110 + 130 * pixel.x / 127).round();
     }
@@ -107,7 +115,7 @@ void main() {
       includePhotoChecks: true,
     );
     expect(smooth.crops, isEmpty);
-    expect(smooth.rejection, contains('kurang kontras'));
+    expect(smooth.rejection, 'Area tangan tidak terdeteksi dengan jelas.');
   });
 
   test('corrects a straight shadow boundary crossing the hand', () {
@@ -128,25 +136,37 @@ void main() {
         image,
         includePhotoChecks: true,
       );
-      final camera = SvmHogInput.prepareHandCrops(image);
-      expect(before.crops, isEmpty);
+      expect(before.crops, isNotEmpty);
       expect(after.rejection, isNull);
       expect(after.crops, hasLength(4));
-      expect(camera.crops, isEmpty);
+      expect(after.crops.first, isNot(orderedEquals(before.crops.first)));
+      expect(after.crops.first.first, greaterThan(150));
+      expect(after.crops.first[32 * 64 + 32], lessThan(100));
     }
   });
 
-  test('rejects a photo when a shadow boundary crosses edges at different positions', () {
-    final image = img.Image(width: 128, height: 128, numChannels: 1);
-    for (final pixel in image) {
-      pixel.r = pixel.x < 44 + pixel.y ~/ 4 ? 115 : 245;
-    }
-    final result = SvmHogInput.prepareHandCrops(
-      image,
-      includePhotoChecks: true,
-    );
-    expect(result.rejection, contains('Tepi foto terlalu bervariasi'));
-  });
+  test(
+    'does not flatten a photo when a shadow boundary crosses edges at different positions',
+    () {
+      final image = img.Image(width: 128, height: 128, numChannels: 1);
+      for (final pixel in image) {
+        pixel.r = pixel.x < 44 + pixel.y ~/ 4 ? 115 : 245;
+      }
+      final unflattened = SvmHogInput.prepareHandCrops(
+        image,
+        includePhotoChecks: true,
+        correctUnevenLighting: false,
+      );
+      final result = SvmHogInput.prepareHandCrops(
+        image,
+        includePhotoChecks: true,
+      );
+      expect(result.crops, hasLength(unflattened.crops.length));
+      for (var i = 0; i < result.crops.length; i++) {
+        expect(result.crops[i], orderedEquals(unflattened.crops[i]));
+      }
+    },
+  );
 
   test(
     'photo checks reuse the tight crop and preserve both baseline inputs',
@@ -210,25 +230,69 @@ void main() {
       );
       final path = '${directory.path}/foreground.png';
       await File(path).writeAsBytes(img.encodePng(image));
-      final prediction = await SvmHogClassifier.instance.classifyFile(path);
+
+      final landmarks = List.generate(
+        21,
+        (i) => (x: 0.2 + (i % 5) * 0.05, y: 0.25 + (i ~/ 5) * 0.12),
+      );
+      const detectorChannel = MethodChannel(
+        'latih_isyarat/image_hand_landmarker',
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        detectorChannel,
+        (_) async => [
+          [
+            for (final point in landmarks) [point.x, point.y],
+          ],
+        ],
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(detectorChannel, null),
+      );
+
+      final prediction = await SvmHogClassifier.instance
+          .classifyFileWithLandmarks(path, landmarks);
       expect('ABCDEFGHIKLMNOPQRSTUVWXY', contains(prediction.label));
       expect(prediction.scores, hasLength(24));
       expect(prediction.scores.every((score) => score.isFinite), isTrue);
+
+      await expectLater(
+        SvmHogClassifier.instance.classifyFile(path),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('Tangan tidak terdeteksi oleh MediaPipe'),
+          ),
+        ),
+      );
+
+      final photo = await SignClassifier.instance.classifyFile(path);
+      expect(photo.label, prediction.label);
+      expect(photo.scores, prediction.scores);
+      expect(photo.accepted, prediction.accepted);
+      expect(photo.confidence, isNull);
+
       final upload = await SignClassifier.instance.classifyUploadFile(path);
       expect(upload.label, prediction.label);
-      expect(upload.scores, prediction.scores);
-      expect(upload.accepted, prediction.accepted);
+      expect(upload.scores, hasLength(24));
+      expect(upload.scores.every((score) => score.isFinite), isTrue);
+      expect(upload.accepted, isTrue);
       expect(upload.confidence, isNull);
 
-      final frame = await SignClassifier.instance.classifyLuma(
+      final frame = await SignClassifier.instance.classifyLumaWithLandmarks(
         bytes: Uint8List.fromList([for (final pixel in image) pixel.r.toInt()]),
         width: image.width,
         height: image.height,
         stride: image.width,
         pixelStride: 1,
         rotation: 0,
+        landmarks: landmarks,
       );
       expect(frame?.scores, hasLength(24));
+      expect(frame?.scores.every((score) => score.isFinite), isTrue);
     },
   );
 }

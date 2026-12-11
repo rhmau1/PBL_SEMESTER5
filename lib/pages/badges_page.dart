@@ -11,14 +11,9 @@ class BadgesPage extends ConsumerWidget {
 
   final VoidCallback? onContinueLearning;
 
-  static const _ink = Color(0xFF172642);
-  static const _muted = Color(0xFF7585A2);
-  static const _blue = Color(0xFF2864F0);
-  static const _paleBlue = Color(0xFFEAF0FF);
-  static const _border = Color(0xFFE8EDF5);
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
     final progress = ref.watch(gamificationProvider);
     final seenNotifier = ref.watch(seenBadgesProvider.notifier);
     final seenBadges = ref.watch(seenBadgesProvider);
@@ -29,16 +24,16 @@ class BadgesPage extends ConsumerWidget {
     final progressRatio = (unlockedCount / totalBadges).clamp(0.0, 1.0);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: Navigator.canPop(context)
             ? Container(
                 margin: const EdgeInsets.only(left: 12),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, color: _ink),
+                  icon: Icon(Icons.arrow_back_rounded, color: colors.onSurface),
                   tooltip: translateAppText(
                     'Kembali',
                     appLanguageCode(context),
@@ -47,18 +42,18 @@ class BadgesPage extends ConsumerWidget {
                 ),
               )
             : null,
-        title: const Text(
+        title: Text(
           'Lencana Saya',
           style: TextStyle(
-            color: _ink,
+            color: colors.onSurface,
             fontSize: 20,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
           ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: _border),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: colors.outlineVariant),
         ),
       ),
       body: SafeArea(
@@ -72,11 +67,11 @@ class BadgesPage extends ConsumerWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Tanda Kecil. Hasil Besar.',
                           style: TextStyle(
-                            color: _ink,
+                            color: colors.onSurface,
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.6,
@@ -85,15 +80,17 @@ class BadgesPage extends ConsumerWidget {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 5),
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: _paleBlue,
+                          color: colors.primaryContainer,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
                           '$unlockedCount / $totalBadges',
-                          style: const TextStyle(
-                            color: _blue,
+                          style: TextStyle(
+                            color: colors.onPrimaryContainer,
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                           ),
@@ -104,10 +101,10 @@ class BadgesPage extends ConsumerWidget {
                   const SizedBox(height: 8),
 
                   // Subtitle
-                  const Text(
+                  Text(
                     'Kenali kawan belajarmu. Setiap lencana merayakan satu langkah maju.',
                     style: TextStyle(
-                      color: _muted,
+                      color: colors.onSurfaceVariant,
                       fontSize: 13.5,
                       height: 1.45,
                     ),
@@ -120,9 +117,8 @@ class BadgesPage extends ConsumerWidget {
                     child: LinearProgressIndicator(
                       value: progressRatio,
                       minHeight: 6,
-                      backgroundColor: const Color(0xFFDCE6F5),
-                      valueColor:
-                          const AlwaysStoppedAnimation<Color>(_blue),
+                      backgroundColor: colors.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -132,8 +128,8 @@ class BadgesPage extends ConsumerWidget {
                     remainingCount > 0
                         ? '$unlockedCount diraih · $remainingCount petualangan menanti'
                         : 'Semua $unlockedCount lencana terbuka! Pencapaian luar biasa!',
-                    style: const TextStyle(
-                      color: _blue,
+                    style: TextStyle(
+                      color: colors.primary,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -168,16 +164,19 @@ class BadgesPage extends ConsumerWidget {
 
                   const SizedBox(height: 12),
                   // Footnote
-                  const Row(
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.favorite_outline_rounded,
-                          color: Color(0xFF2864F0), size: 16),
-                      SizedBox(width: 6),
+                      Icon(
+                        Icons.favorite_outline_rounded,
+                        color: colors.primary,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 6),
                       Text(
                         'Santai saja. Setiap latihan kecil sangat berarti.',
                         style: TextStyle(
-                          color: _muted,
+                          color: colors.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -192,17 +191,17 @@ class BadgesPage extends ConsumerWidget {
             // Bottom Sticky Button
             Container(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: _border)),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(top: BorderSide(color: colors.outlineVariant)),
               ),
               child: SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    foregroundColor: Colors.white,
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),
                     ),
@@ -254,11 +253,12 @@ class _BadgeListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     // If it's unlocked and new (e.g. Excellent in the screenshot), give it soft lavender background
     final highlight = isUnlocked && isNew;
 
     return Material(
-      color: highlight ? const Color(0xFFFBF8FE) : Colors.white,
+      color: highlight ? colors.secondaryContainer : colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -268,9 +268,7 @@ class _BadgeListCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: highlight
-                  ? const Color(0xFFDECFF2)
-                  : const Color(0xFFE8EDF5),
+              color: highlight ? colors.outline : colors.outlineVariant,
               width: highlight ? 1.5 : 1.0,
             ),
             boxShadow: const [
@@ -300,8 +298,8 @@ class _BadgeListCard extends StatelessWidget {
                       badge.title,
                       style: TextStyle(
                         color: isUnlocked
-                            ? const Color(0xFF172642)
-                            : const Color(0xFF8B9BB5),
+                            ? colors.onSurface
+                            : colors.onSurfaceVariant,
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.3,
@@ -310,8 +308,8 @@ class _BadgeListCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       badge.requirement,
-                      style: const TextStyle(
-                        color: Color(0xFF7585A2),
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
                         fontSize: 12.5,
                         height: 1.35,
                       ),

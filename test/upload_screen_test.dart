@@ -16,6 +16,29 @@ SignPrediction prediction(String label, double confidence) => SignPrediction(
 Widget host(UploadScreen screen) => MaterialApp(home: Scaffold(body: screen));
 
 void main() {
+  testWidgets('empty upload panel follows the dark theme', (tester) async {
+    final theme = ThemeData.dark();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: const Scaffold(body: UploadScreen()),
+      ),
+    );
+
+    final title = find.text('Upload Foto Isyarat');
+    final panel = tester.widget<Container>(
+      find.ancestor(of: title, matching: find.byType(Container)).first,
+    );
+    expect(
+      (panel.decoration! as BoxDecoration).color,
+      theme.colorScheme.surfaceContainerLow,
+    );
+    expect(
+      tester.widget<Text>(title).style?.color,
+      theme.colorScheme.onSurface,
+    );
+  });
+
   testWidgets('pemilih model tidak overflow pada layar sempit', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;

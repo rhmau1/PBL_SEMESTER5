@@ -21,6 +21,7 @@ Future<void> main() async {
 }
 
 const languagePreferenceKey = 'app_language';
+const themePreferenceKey = 'app_dark_mode';
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key, this.cameraEnabled = true});
@@ -33,11 +34,13 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   String _languageCode = 'id';
+  bool _isDarkMode = false;
 
   @override
   void initState() {
     super.initState();
     _loadLanguage();
+    _loadThemeMode();
   }
 
   Future<void> _loadLanguage() async {
@@ -54,12 +57,28 @@ class _MyAppState extends State<MyApp> {
     await preferences.setString(languagePreferenceKey, languageCode);
   }
 
+  Future<void> _loadThemeMode() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(
+      () => _isDarkMode = preferences.getBool(themePreferenceKey) ?? false,
+    );
+  }
+
+  Future<void> _setDarkMode(bool enabled) async {
+    if (enabled == _isDarkMode) return;
+    setState(() => _isDarkMode = enabled);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(themePreferenceKey, enabled);
+  }
+
   @override
   Widget build(BuildContext context) {
     const blue = Color(0xFF2864F0);
     final home = HomeShell(
       cameraEnabled: widget.cameraEnabled,
       onLanguageChanged: _setLanguage,
+      onThemeChanged: _setDarkMode,
     );
     return MaterialApp(
       title: 'LatihIsyarat',
@@ -96,7 +115,7 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
       ),
-      themeMode: ThemeMode.light,
+      themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: SplashScreen(
         nextScreen: home,
         firstLaunchScreen: OnboardingScreen(nextScreen: home),
@@ -110,10 +129,12 @@ class HomeShell extends ConsumerStatefulWidget {
     super.key,
     required this.cameraEnabled,
     required this.onLanguageChanged,
+    required this.onThemeChanged,
   });
 
   final bool cameraEnabled;
   final ValueChanged<String> onLanguageChanged;
+  final ValueChanged<bool> onThemeChanged;
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -150,6 +171,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         onUploadTap: _openUpload,
         languageCode: languageCode,
         onLanguageChanged: widget.onLanguageChanged,
+        onThemeChanged: widget.onThemeChanged,
       ),
       1 => DetectionPage(
         cameraEnabled: widget.cameraEnabled,

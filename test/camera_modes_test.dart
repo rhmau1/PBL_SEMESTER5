@@ -151,6 +151,10 @@ void main() {
   late CameraPlatform previous;
   late _CameraBackend backend;
 
+  setUpAll(() async {
+    await SignClassifier.instance.initialize();
+  });
+
   setUp(() {
     previous = CameraPlatform.instance;
     backend = _CameraBackend();
@@ -283,6 +287,20 @@ void main() {
       find.byKey(const PageStorageKey('camera')),
     );
     expect(cameraSurface.color, const Color(0xFF090D16));
+    final cameraControls = tester.widget<Container>(
+      find.byKey(const ValueKey('camera-controls')),
+    );
+    expect((cameraControls.decoration! as BoxDecoration).color, Colors.black);
+    final cameraSwitchButton = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('camera-switch-button')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(
+      cameraSwitchButton.style!.backgroundColor!.resolve({}),
+      Colors.black,
+    );
     expect(find.text('LatihIsyarat ${SignModel.svmHog.name}'), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -300,6 +318,16 @@ void main() {
       find.byKey(const PageStorageKey('camera')),
     );
     expect(cameraSurface.color, const Color(0xFFF4F7FC));
+    final cameraSwitchButton = tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('camera-switch-button')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(
+      cameraSwitchButton.style!.backgroundColor!.resolve({}),
+      Colors.white,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -513,7 +541,7 @@ void main() {
   );
 
   testWidgets(
-    'camera photo reports insufficient resolution and allows retry/retake',
+    'camera photo reports missing hand and allows retry/retake',
     (tester) async {
       final directory = (await tester.runAsync(() async {
         final directory = await Directory.systemTemp.createTemp(
@@ -528,12 +556,23 @@ void main() {
       backend.picturePath = original.path;
       var isBusy = false;
       final savedResults = <HistoryItem>[];
-      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+      const detectorChannel = MethodChannel(
+        'latih_isyarat/image_hand_landmarker',
+      );
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (_) async => directory.path);
+      messenger.setMockMethodCallHandler(
+        pathChannel,
+        (_) async => directory.path,
+      );
+      messenger.setMockMethodCallHandler(
+        detectorChannel,
+        (_) async => <dynamic>[],
+      );
       addTearDown(() async {
-        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(pathChannel, null);
+        messenger.setMockMethodCallHandler(detectorChannel, null);
         // Windows can retain the file briefly while Flutter's image codec
         // finishes an asynchronous read after Retake unmounts Image.file.
         for (var attempt = 0; attempt < 10; attempt++) {
@@ -588,7 +627,9 @@ void main() {
         await tester.pump();
         expect(isBusy, isFalse);
         expect(
-          find.textContaining('Resolusi foto terlalu kecil.'),
+          find.textContaining(
+            'Tangan tidak terdeteksi. Gunakan foto dengan seluruh jari terlihat.',
+          ),
           findsOneWidget,
         );
         expect(savedResults, isEmpty);

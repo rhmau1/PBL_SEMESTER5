@@ -28,6 +28,25 @@ void main() {
   }
 
   group('GuidePage Content and Completeness', () {
+    testWidgets('feature details use dark surfaces in dark mode', (
+      tester,
+    ) async {
+      final theme = ThemeData.dark();
+      await tester.pumpWidget(
+        MaterialApp(theme: theme, home: const GuidePage()),
+      );
+
+      final title = find.text('Mode Latihan Bebas');
+      final subItem = tester.widget<Container>(
+        find.ancestor(of: title, matching: find.byType(Container)).first,
+      );
+      expect(
+        (subItem.decoration! as BoxDecoration).color,
+        theme.colorScheme.surfaceContainerHighest,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
       'renders all required guide sections, features, and disclaimer',
       (tester) async {
