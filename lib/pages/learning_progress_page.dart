@@ -12,12 +12,6 @@ class LearningProgressPage extends ConsumerWidget {
 
   final VoidCallback? onContinueLearning;
 
-  static const _ink = Color(0xFF172642);
-  static const _muted = Color(0xFF7585A2);
-  static const _blue = Color(0xFF2864F0);
-  static const _paleBlue = Color(0xFFEAF0FF);
-  static const _border = Color(0xFFE8EDF5);
-
   static const _row1Letters = [
     'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'K', 'L', 'M'
   ];
@@ -27,6 +21,12 @@ class LearningProgressPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
+    final blue = colors.primary;
+    final paleBlue = colors.primaryContainer;
+    final border = colors.outlineVariant;
     final progress = ref.watch(gamificationProvider);
     final seenNotifier = ref.watch(seenBadgesProvider.notifier);
     final seenBadges = ref.watch(seenBadgesProvider);
@@ -37,16 +37,16 @@ class LearningProgressPage extends ConsumerWidget {
     final progressRatio = (learnedCount / totalLetters).clamp(0.0, 1.0);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: Navigator.canPop(context)
             ? Container(
                 margin: const EdgeInsets.only(left: 12),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, color: _ink),
+                  icon: Icon(Icons.arrow_back_rounded, color: ink),
                   tooltip: translateAppText(
                     'Kembali',
                     appLanguageCode(context),
@@ -55,18 +55,18 @@ class LearningProgressPage extends ConsumerWidget {
                 ),
               )
             : null,
-        title: const Text(
+        title: Text(
           'Progres Belajar',
           style: TextStyle(
-            color: _ink,
+            color: ink,
             fontSize: 20,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
           ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: _border),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: border),
         ),
       ),
       body: SafeArea(
@@ -80,9 +80,9 @@ class LearningProgressPage extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: colors.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: _border),
+                      border: Border.all(color: border),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x0A0E2343),
@@ -97,10 +97,10 @@ class LearningProgressPage extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Perjalanan Alfabetmu',
                               style: TextStyle(
-                                color: _ink,
+                                color: ink,
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -109,13 +109,13 @@ class LearningProgressPage extends ConsumerWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: _paleBlue,
+                                color: paleBlue,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 '$percent%',
-                                style: const TextStyle(
-                                  color: _blue,
+                                style: TextStyle(
+                                  color: blue,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -126,8 +126,8 @@ class LearningProgressPage extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(
                           '$learnedCount dari $totalLetters huruf dipelajari',
-                          style: const TextStyle(
-                            color: _muted,
+                          style: TextStyle(
+                            color: muted,
                             fontSize: 13,
                           ),
                         ),
@@ -139,9 +139,8 @@ class LearningProgressPage extends ConsumerWidget {
                           child: LinearProgressIndicator(
                             value: progressRatio,
                             minHeight: 6,
-                            backgroundColor: const Color(0xFFDCE6F5),
-                            valueColor:
-                                const AlwaysStoppedAnimation<Color>(_blue),
+                            backgroundColor: colors.surfaceContainerHighest,
+                            valueColor: AlwaysStoppedAnimation<Color>(blue),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -188,16 +187,16 @@ class LearningProgressPage extends ConsumerWidget {
                           children: [
                             Text(
                               progress.learnedSummaryText,
-                              style: const TextStyle(
-                                color: _blue,
+                              style: TextStyle(
+                                color: blue,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               'Berikutnya: ${progress.nextLessonRange}',
-                              style: const TextStyle(
-                                color: _muted,
+                              style: TextStyle(
+                                color: muted,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -213,9 +212,9 @@ class LearningProgressPage extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: colors.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: _border),
+                      border: Border.all(color: border),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x0A0E2343),
@@ -232,16 +231,16 @@ class LearningProgressPage extends ConsumerWidget {
                           children: [
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.local_fire_department_rounded,
-                                  color: _blue,
+                                  color: blue,
                                   size: 22,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
                                   'Streak ${progress.streakDays} Hari',
-                                  style: const TextStyle(
-                                    color: _ink,
+                                  style: TextStyle(
+                                    color: ink,
                                     fontSize: 17,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -250,8 +249,8 @@ class LearningProgressPage extends ConsumerWidget {
                             ),
                             Text(
                               '${progress.totalXp} XP · ${progress.totalAttempts} sesi',
-                              style: const TextStyle(
-                                color: _muted,
+                              style: TextStyle(
+                                color: muted,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -288,13 +287,11 @@ class LearningProgressPage extends ConsumerWidget {
                                       height: 36,
                                       decoration: BoxDecoration(
                                         color: isPassed
-                                            ? _blue
-                                            : const Color(0xFFF1F5F9),
+                                            ? blue
+                                            : colors.surfaceContainerHighest,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: isPassed
-                                              ? _blue
-                                              : const Color(0xFFE2E8F0),
+                                          color: isPassed ? blue : border,
                                         ),
                                       ),
                                       child: Center(
@@ -311,7 +308,7 @@ class LearningProgressPage extends ConsumerWidget {
                                     Text(
                                       dayNames[index],
                                       style: TextStyle(
-                                        color: isPassed ? _ink : _muted,
+                                        color: isPassed ? ink : muted,
                                         fontSize: 11,
                                         fontWeight: isPassed
                                             ? FontWeight.w700
@@ -330,8 +327,8 @@ class LearningProgressPage extends ConsumerWidget {
                           progress.streakDays > 0
                               ? 'Kamu sudah latihan hari ini. Pertahankan streak besok!'
                               : 'Mulai latihan hari ini untuk membangun streak!',
-                          style: const TextStyle(
-                            color: _muted,
+                          style: TextStyle(
+                            color: muted,
                             fontSize: 12.5,
                             height: 1.35,
                           ),
@@ -345,10 +342,10 @@ class LearningProgressPage extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Lencana Pencapaian',
                         style: TextStyle(
-                          color: _ink,
+                          color: ink,
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.4,
@@ -371,8 +368,8 @@ class LearningProgressPage extends ConsumerWidget {
                               horizontal: 6, vertical: 4),
                           child: Text(
                             'Lihat semua · ${progress.unlockedCount} / ${progress.totalBadgesCount}',
-                            style: const TextStyle(
-                              color: _blue,
+                            style: TextStyle(
+                              color: blue,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -397,7 +394,7 @@ class LearningProgressPage extends ConsumerWidget {
                             !seenBadges.contains(badge.id);
 
                         return Material(
-                          color: Colors.white,
+                          color: colors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(22),
                           child: InkWell(
                             onTap: () {
@@ -419,9 +416,7 @@ class LearningProgressPage extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(22),
                                 border: Border.all(
-                                  color: isNew
-                                      ? const Color(0xFFDECFF2)
-                                      : _border,
+                                  color: isNew ? colors.outline : border,
                                   width: isNew ? 1.5 : 1.0,
                                 ),
                               ),
@@ -439,7 +434,7 @@ class LearningProgressPage extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: isUnlocked ? _ink : _muted,
+                                      color: isUnlocked ? ink : muted,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -454,7 +449,7 @@ class LearningProgressPage extends ConsumerWidget {
                                           ? const Color(0xFF7D3EC0)
                                           : (isUnlocked
                                               ? const Color(0xFF00A879)
-                                              : _muted),
+                                              : muted),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -470,10 +465,10 @@ class LearningProgressPage extends ConsumerWidget {
                   const SizedBox(height: 24),
 
                   // Section 4: Recent Sessions
-                  const Text(
+                  Text(
                     'Sesi Terakhir',
                     style: TextStyle(
-                      color: _ink,
+                      color: ink,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.4,
@@ -485,14 +480,14 @@ class LearningProgressPage extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: colors.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _border),
+                        border: Border.all(color: border),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
                           'Belum ada sesi latihan. Mulai sekarang untuk meraih XP!',
-                          style: TextStyle(color: _muted, fontSize: 13),
+                          style: TextStyle(color: muted, fontSize: 13),
                         ),
                       ),
                     )
@@ -502,9 +497,9 @@ class LearningProgressPage extends ConsumerWidget {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: colors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: _border),
+                          border: Border.all(color: border),
                         ),
                         child: Row(
                           children: [
@@ -512,24 +507,24 @@ class LearningProgressPage extends ConsumerWidget {
                               width: 42,
                               height: 42,
                               decoration: BoxDecoration(
-                                color: _paleBlue,
+                                color: paleBlue,
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.menu_book_rounded,
-                                color: _blue,
+                                color: blue,
                                 size: 20,
                               ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     'Huruf ${item.gesture}',
-                                    style: const TextStyle(
-                                      color: _ink,
+                                    style: TextStyle(
+                                      color: ink,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -537,8 +532,8 @@ class LearningProgressPage extends ConsumerWidget {
                                   const SizedBox(height: 3),
                                   Text(
                                     '${item.date} · ${item.time}',
-                                    style: const TextStyle(
-                                      color: _muted,
+                                    style: TextStyle(
+                                      color: muted,
                                       fontSize: 11.5,
                                     ),
                                   ),
@@ -549,13 +544,13 @@ class LearningProgressPage extends ConsumerWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: _paleBlue,
+                                color: paleBlue,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
+                              child: Text(
                                 '+60 XP',
                                 style: TextStyle(
-                                  color: _blue,
+                                  color: blue,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -572,17 +567,17 @@ class LearningProgressPage extends ConsumerWidget {
             // Bottom Sticky Button
             Container(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: _border)),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(top: BorderSide(color: border)),
               ),
               child: SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    foregroundColor: Colors.white,
+                    backgroundColor: blue,
+                    foregroundColor: colors.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),
                     ),
@@ -628,17 +623,14 @@ class _AlphabetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       height: 32,
       decoration: BoxDecoration(
-        color: isPracticed
-            ? const Color(0xFF2864F0)
-            : const Color(0xFFF1F5F9),
+        color: isPracticed ? colors.primary : colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isPracticed
-              ? const Color(0xFF2864F0)
-              : const Color(0xFFE2E8F0),
+          color: isPracticed ? colors.primary : colors.outlineVariant,
           width: 1,
         ),
       ),
@@ -646,7 +638,7 @@ class _AlphabetChip extends StatelessWidget {
         child: Text(
           letter,
           style: TextStyle(
-            color: isPracticed ? Colors.white : const Color(0xFF94A3B8),
+            color: isPracticed ? colors.onPrimary : colors.onSurfaceVariant,
             fontSize: 12.5,
             fontWeight: isPracticed ? FontWeight.w800 : FontWeight.w600,
           ),

@@ -853,7 +853,7 @@ class _CameraScreenState extends State<CameraScreen>
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -987,6 +987,10 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     if (widget.photoMode) return _buildPhotoScreen();
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cameraSurface = isDarkMode
+        ? const Color(0xFF090D16)
+        : const Color(0xFFF4F7FC);
     final isTargetMode = _selectedTarget.isNotEmpty;
     final eventCount = _selectedTarget.isEmpty
         ? _sessionLetters.length
@@ -1000,7 +1004,7 @@ class _CameraScreenState extends State<CameraScreen>
     final showSetupControls = !_isSessionActive && !isTargetMode;
     return ColoredBox(
       key: const PageStorageKey('camera'),
-      color: const Color(0xFFF4F7FC),
+      color: cameraSurface,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1039,9 +1043,15 @@ class _CameraScreenState extends State<CameraScreen>
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: isDarkMode
+                          ? Colors.black
+                          : Colors.white.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E9F3)),
+                      border: Border.all(
+                        color: isDarkMode
+                            ? Theme.of(context).colorScheme.outlineVariant
+                            : const Color(0xFFE2E9F3),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -1414,9 +1424,10 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _buildModeSelector() {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: isDarkMode ? Colors.black : colors.surface,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: colors.outlineVariant),
         boxShadow: [

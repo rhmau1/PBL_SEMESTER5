@@ -8,15 +8,16 @@ class DictionaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Kamus Isyarat',
           style: TextStyle(
-            color: Color(0xFF1A1A2E),
+            color: colors.onSurface,
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
@@ -27,10 +28,7 @@ class DictionaryPage extends StatelessWidget {
               'Panduan Penggunaan',
               appLanguageCode(context),
             ),
-            icon: const Icon(
-              Icons.help_outline_rounded,
-              color: Color(0xFF2864F0),
-            ),
+            icon: Icon(Icons.help_outline_rounded, color: colors.primary),
             onPressed: () {
               Navigator.push(
                 context,

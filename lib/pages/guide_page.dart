@@ -6,10 +6,8 @@ class GuidePage extends StatelessWidget {
   final ValueChanged<int>? onNavigate;
 
   static const _ink = Color(0xFF172642);
-  static const _muted = Color(0xFF7585A2);
   static const _blue = Color(0xFF2864F0);
   static const _paleBlue = Color(0xFFEAF0FF);
-  static const _border = Color(0xFFE8EDF5);
   static const _amber = Color(0xFFFFC42E);
   static const _amberBg = Color(0xFFFFF8E9);
   static const _amberBorder = Color(0xFFFFDF83);
@@ -24,45 +22,46 @@ class GuidePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: Navigator.canPop(context)
             ? IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: _ink),
+                icon: Icon(Icons.arrow_back_rounded, color: colors.onSurface),
                 tooltip: translateAppText('Kembali', appLanguageCode(context)),
                 onPressed: () => Navigator.pop(context),
               )
             : null,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Panduan Penggunaan',
               style: TextStyle(
-                color: _ink,
+                color: colors.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
               ),
             ),
-            SizedBox(height: 2),
+            const SizedBox(height: 2),
             Text(
               'Pelajari cara belajar & memaksimalkan deteksi',
               style: TextStyle(
-                color: _muted,
+                color: colors.onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: _border),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: colors.outlineVariant),
         ),
       ),
       body: SafeArea(
@@ -332,13 +331,14 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: const TextStyle(
-            color: GuidePage._ink,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 18,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.4,
@@ -347,8 +347,8 @@ class _SectionHeader extends StatelessWidget {
         const SizedBox(height: 3),
         Text(
           subtitle,
-          style: const TextStyle(
-            color: GuidePage._muted,
+          style: TextStyle(
+            color: colors.onSurfaceVariant,
             fontSize: 12,
             height: 1.35,
           ),
@@ -389,12 +389,14 @@ class _FeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: GuidePage._border),
+        border: Border.all(color: colors.outlineVariant),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0C0E2343),
@@ -425,8 +427,8 @@ class _FeatureCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: GuidePage._ink,
+                      style: TextStyle(
+                        color: colors.onSurface,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
@@ -435,8 +437,8 @@ class _FeatureCard extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       description,
-                      style: const TextStyle(
-                        color: GuidePage._muted,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
                         fontSize: 12.5,
                         height: 1.45,
                       ),
@@ -448,7 +450,7 @@ class _FeatureCard extends StatelessWidget {
           ),
           if (subItems.isNotEmpty) ...[
             const SizedBox(height: 14),
-            const Divider(height: 1, thickness: 1, color: GuidePage._border),
+            Divider(height: 1, thickness: 1, color: colors.outlineVariant),
             const SizedBox(height: 12),
             for (final sub in subItems) ...[
               Container(
@@ -457,11 +459,15 @@ class _FeatureCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: sub.isHighlight
                       ? GuidePage._amberBg
+                      : isDarkMode
+                      ? colors.surfaceContainerHighest
                       : const Color(0xFFF8FAFD),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: sub.isHighlight
                         ? GuidePage._amberBorder
+                        : isDarkMode
+                        ? colors.outlineVariant
                         : const Color(0xFFE8EEF7),
                   ),
                 ),
@@ -487,7 +493,7 @@ class _FeatureCard extends StatelessWidget {
                             style: TextStyle(
                               color: sub.isHighlight
                                   ? GuidePage._amberText
-                                  : GuidePage._ink,
+                                  : colors.onSurface,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -498,7 +504,7 @@ class _FeatureCard extends StatelessWidget {
                             style: TextStyle(
                               color: sub.isHighlight
                                   ? const Color(0xFF7A3E0E)
-                                  : GuidePage._muted,
+                                  : colors.onSurfaceVariant,
                               fontSize: 12,
                               height: 1.4,
                             ),
@@ -646,12 +652,13 @@ class _TipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: GuidePage._border),
+        border: Border.all(color: colors.outlineVariant),
         boxShadow: const [
           BoxShadow(
             color: Color(0x080E2343),
@@ -667,10 +674,10 @@ class _TipCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: GuidePage._paleBlue,
+              color: colors.primaryContainer,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(icon, color: GuidePage._blue, size: 22),
+            child: Icon(icon, color: colors.onPrimaryContainer, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -679,8 +686,8 @@ class _TipCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: GuidePage._ink,
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
@@ -688,8 +695,8 @@ class _TipCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(
-                    color: GuidePage._muted,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
                     fontSize: 12,
                     height: 1.45,
                   ),
@@ -716,8 +723,9 @@ class _QuickActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -726,7 +734,7 @@ class _QuickActionButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: GuidePage._border),
+            border: Border.all(color: colors.outlineVariant),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -735,10 +743,10 @@ class _QuickActionButton extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: GuidePage._paleBlue,
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: GuidePage._blue, size: 20),
+                child: Icon(icon, color: colors.onPrimaryContainer, size: 20),
               ),
               const SizedBox(height: 8),
               Text(
@@ -746,8 +754,8 @@ class _QuickActionButton extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: GuidePage._ink,
+                style: TextStyle(
+                  color: colors.onSurface,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),

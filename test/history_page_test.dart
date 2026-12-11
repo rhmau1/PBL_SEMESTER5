@@ -42,11 +42,15 @@ class _HistoryStore implements HistoryStore {
   }
 }
 
-Future<void> _showHistory(WidgetTester tester, _HistoryStore store) async {
+Future<void> _showHistory(
+  WidgetTester tester,
+  _HistoryStore store, {
+  ThemeData? theme,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [historyStoreProvider.overrideWithValue(store)],
-      child: const MaterialApp(home: HistoryPage()),
+      child: MaterialApp(theme: theme, home: const HistoryPage()),
     ),
   );
   await tester.pumpAndSettle();
@@ -68,6 +72,36 @@ void main() {
     expect(find.text('Model Deteksi'), findsOneWidget);
     expect(find.text('Model C'), findsWidgets);
     expect(find.text('/recordings/session.mp4'), findsOneWidget);
+  });
+
+  testWidgets('history detail sheet uses dark theme surfaces and text', (
+    tester,
+  ) async {
+    final theme = ThemeData.dark();
+    await _showHistory(tester, _HistoryStore(), theme: theme);
+    await tester.tap(find.text('ABC'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<SelectableText>(find.byType(SelectableText).first)
+          .style
+          ?.color,
+      theme.colorScheme.onSurface,
+    );
+    expect(
+      tester.widget<Text>(find.text('Sumber Media')).style?.color,
+      theme.colorScheme.onSurfaceVariant,
+    );
+    expect(
+      find.byWidgetPredicate((widget) {
+        if (widget is! Container) return false;
+        final decoration = widget.decoration;
+        return decoration is BoxDecoration &&
+            decoration.color == theme.colorScheme.surfaceContainerLow;
+      }),
+      findsWidgets,
+    );
   });
 
   testWidgets('history category chips filter camera and upload results', (

@@ -238,7 +238,9 @@ class SvmHogInput {
     }
 
     if (selected == null) {
-      final threshold = (spread > 55 && !lightingFlattened)
+      final threshold = lightingFlattened
+          ? 18
+          : spread > 55
           ? _otsuThreshold(gray)
           : math.max(18, (spread * 1.25).round());
 

@@ -227,6 +227,8 @@ const _englishTranslations = <String, String>{
   'Pastikan untuk selalu melakukan cek manual di halaman Kamus Isyarat jika hasil deteksi terasa meragukan atau tidak sesuai.': 'Always manually verify results in the Sign Dictionary if a detection seems uncertain or incorrect.',
   'Jadikan hasil deteksi sebagai sarana latihan dan evaluasi, bukan tolok ukur mutlak.': 'Use detection results for practice and evaluation, not as an absolute measure.',
   'Banyak gambar': 'Multiple images',
+  'Beralih ke tema gelap': 'Switch to dark theme',
+  'Beralih ke tema terang': 'Switch to light theme',
   'Berbagai mode latihan dan pembelajaran yang tersedia':
       'Explore the available practice and learning modes',
   'Gunakan kamera secara langsung untuk melatih pose tangan dengan evaluasi instan berbasis kecerdasan buatan (AI).': 'Use your camera to practice hand poses with instant AI-powered feedback.',
