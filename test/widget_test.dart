@@ -358,6 +358,16 @@ void main() {
           .brightness,
       Brightness.dark,
     );
+    final darkScheme = Theme.of(
+      tester.element(find.byKey(const ValueKey('theme-switch'))),
+    ).colorScheme;
+    expect(darkScheme.onSurface, const Color(0xFFF8FAFC));
+    expect(darkScheme.onSurfaceVariant, const Color(0xFFCBD5E1));
+    expect(darkScheme.primary, const Color(0xFF7FA8FF));
+    final shortcutIcon = tester.widget<Icon>(
+      find.byIcon(Icons.menu_book_rounded).first,
+    );
+    expect(shortcutIcon.color, darkScheme.primary);
     expect(
       tester
           .widget<IconButton>(find.byKey(const ValueKey('theme-switch')))
