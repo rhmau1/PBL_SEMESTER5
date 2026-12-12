@@ -1,0 +1,31 @@
+name: Setup Flutter App with Git LFS Check
+description: Verify the Git LFS SVM model binary, configure Flutter 3.47.5 with SDK cache, and install packages.
+
+runs:
+  using: composite
+  steps:
+    - name: Verify Git LFS SVM model asset
+      shell: bash
+      run: |
+        model_path="assets/models/svm_hog.bin.gz"
+        if [ ! -f "$model_path" ]; then
+          echo "::error::Missing model asset at $model_path."
+          exit 1
+        fi
+        size=$(wc -c < "$model_path")
+        echo "Model size: $size bytes"
+        if [ "$size" -lt 1048576 ]; then
+          echo "::error::Git LFS model binary was not downloaded cleanly (size=$size bytes). Ensure actions/checkout uses lfs: true."
+          exit 1
+        fi
+
+    - name: Set up Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: '3.47.5'
+        cache: true
+
+    - name: Install Flutter dependencies
+      shell: bash
+      run: flutter pub get

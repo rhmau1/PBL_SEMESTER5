@@ -93,11 +93,12 @@ flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Pemeriksaan kode dan pengujian otomatis (sesuai [workflow CI](.github/workflows/ci.yml)):
+Pemeriksaan kode, pengujian backend, dan build APK otomatis dijalankan lewat GitHub Actions ([workflow CI/CD](.github/workflows/ci.yml) dengan **Git LFS**, Flutter `3.47.5`, Node.js `24`, Java `17`, dan unggahan artefak APK; serta [workflow Release](.github/workflows/release.yml) pada tag `v*`):
 
 ```bash
 flutter analyze
 flutter test
+npm --prefix backend/autocorrect test
 ```
 
 Detail kebutuhan SDK, versi paket terkunci, setup JDK/Android, dan langkah build APK dapat dilihat di [Panduan Kebutuhan Sistem](REQUIREMENTS.md).
