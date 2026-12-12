@@ -8,7 +8,7 @@ Flutter mengelola antarmuka dan pipeline kamera di perangkat bergerak, **MediaPi
 
 | Komponen | Konfigurasi & Sumber |
 | --- | --- |
-| **Flutter** | CI menetapkan `3.47.5 stable` pada [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Gunakan versi ini agar lingkungan tim seragam dengan CI. |
+| **Flutter** | CI menetapkan `3.47.5 stable` pada [`.github/actions/setup-flutter-app/action.yml`](.github/actions/setup-flutter-app/action.yml) untuk [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Gunakan versi ini agar lingkungan tim seragam dengan CI. |
 | **Dart** | Batas SDK pada [`pubspec.yaml`](pubspec.yaml) adalah `^3.13.2`. Gunakan Dart bawaan dari Flutter SDK, bukan instalasi terpisah. |
 | **Java / JDK** | Target kompilasi aplikasi adalah Java 17 (`JavaVersion.VERSION_17`, `JVM_17`). Gunakan JDK yang kompatibel dengan Gradle 9.3.1 dan AGP 9.1.0. |
 | **Android SDK & NDK** | Mengikuti konfigurasi Flutter SDK (`flutter.compileSdkVersion`, `flutter.targetSdkVersion`, dan `flutter.ndkVersion`). |
