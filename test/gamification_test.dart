@@ -211,6 +211,17 @@ void main() {
             ?.color,
         theme.colorScheme.onSurface,
       );
+      expect(
+        tester
+            .widget<Text>(find.text('Lihat detail lencana'))
+            .style
+            ?.color,
+        theme.colorScheme.primary,
+      );
+      final streakIcon = tester.widget<Icon>(
+        find.byIcon(Icons.local_fire_department_rounded),
+      );
+      expect(streakIcon.color, theme.colorScheme.primary);
     });
 
     testWidgets('renders all 5 badges and progress metrics', (tester) async {
@@ -328,6 +339,42 @@ void main() {
           .toList();
       expect(chipLetters, ['S', 'A', 'Y', 'A', 'L', 'A', 'P', 'A', 'R']);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('session completion sheet never renders dummy K-O letters or fake streak/XP', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            historyStoreProvider.overrideWithValue(_FakeHistoryStore()),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SessionCompleteSheet(
+                displayedPredictions: [],
+                target: '',
+                validationCorrect: 0,
+                validationTotal: 0,
+                validationAccuracy: 0,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 huruf baru dipelajari'), findsOneWidget);
+      expect(find.text('0 / 24'), findsOneWidget);
+      expect(find.text('0 XP didapatkan'), findsOneWidget);
+      expect(find.text('Belum ada huruf yang terdeteksi.'), findsOneWidget);
+      expect(find.text('Streak 0 hari. Keren!'), findsOneWidget);
+      expect(find.text('Total 0 XP · Target harianmu tercapai.'), findsOneWidget);
+      expect(find.text('K'), findsNothing);
+      expect(find.text('L'), findsNothing);
+      expect(find.text('M'), findsNothing);
+      expect(find.text('N'), findsNothing);
+      expect(find.text('O'), findsNothing);
     });
   });
 

@@ -67,18 +67,16 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
         .toSet()
         .toList();
 
-    // Display all detected letters in sequence; fall back to representative
-    // letters only when no predictions were passed.
-    final lettersToShow = detectedLetters.isNotEmpty
-        ? detectedLetters
-        : ['K', 'L', 'M', 'N', 'O'];
-    final learnedSessionCount = sessionUniqueLetters.isNotEmpty
-        ? sessionUniqueLetters.length
-        : lettersToShow.length;
+    // Display only actually detected letters (never fabricate dummy letters).
+    final lettersToShow = detectedLetters;
+    final learnedSessionCount = sessionUniqueLetters.length;
+    final hasDetections = lettersToShow.isNotEmpty;
 
     // Letter progress text based on 24 letters
     final currentTotalLearned = progress.practicedLetters.length;
-    final prevLettersCount = (currentTotalLearned - learnedSessionCount).clamp(
+    final displayTotalLearned =
+        currentTotalLearned > 0 ? currentTotalLearned : learnedSessionCount;
+    final prevLettersCount = (displayTotalLearned - learnedSessionCount).clamp(
       0,
       24,
     );
@@ -150,13 +148,17 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
             Container(
               width: 52,
               height: 52,
-              decoration: const BoxDecoration(
-                color: Color(0xFFE3F8EF),
+              decoration: BoxDecoration(
+                color: isDarkMode
+                    ? const Color(0xFF103528)
+                    : const Color(0xFFE3F8EF),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.check_rounded,
-                color: Color(0xFF10AD7E),
+                color: isDarkMode
+                    ? const Color(0xFF6FE3B9)
+                    : const Color(0xFF10AD7E),
                 size: 30,
               ),
             ),
@@ -206,7 +208,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '+60 XP didapatkan!',
+                    hasDetections ? '+60 XP didapatkan!' : '0 XP didapatkan',
                     style: TextStyle(
                       color: isDarkMode ? colors.onPrimaryContainer : _blue,
                       fontSize: 14.5,
@@ -264,7 +266,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '${currentTotalLearned > 0 ? currentTotalLearned : learnedSessionCount} / 24',
+                          '$displayTotalLearned / 24',
                           style: TextStyle(
                             color: isDarkMode
                                 ? colors.onPrimaryContainer
@@ -305,6 +307,15 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                         );
                       }
 
+                      if (lettersToShow.isEmpty) {
+                        return Text(
+                          'Belum ada huruf yang terdeteksi.',
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        );
+                      }
                       if (lettersToShow.length <= 5) {
                         return Row(
                           children: [
@@ -341,19 +352,19 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
-                      value: currentTotalLearned > 0
-                          ? (currentTotalLearned / 24).clamp(0.0, 1.0)
-                          : (learnedSessionCount / 24).clamp(0.0, 1.0),
+                      value: (displayTotalLearned / 24).clamp(0.0, 1.0),
                       minHeight: 6,
                       backgroundColor: isDarkMode
                           ? colors.surfaceContainerHighest
                           : const Color(0xFFDCE6F5),
-                      valueColor: const AlwaysStoppedAnimation<Color>(_blue),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        isDarkMode ? colors.primary : _blue,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Kemajuan alfabet: $prevLettersCount → ${currentTotalLearned > 0 ? currentTotalLearned : learnedSessionCount} huruf · $progressPercentage% selesai',
+                    'Kemajuan alfabet: $prevLettersCount → $displayTotalLearned huruf · $progressPercentage% selesai',
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
                       fontSize: 12,
@@ -439,17 +450,17 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                                     isBadgeUnlocked
                                         ? 'Lihat lencana barumu'
                                         : 'Lihat detail lencana',
-                                    style: const TextStyle(
-                                      color: _blue,
+                                    style: TextStyle(
+                                      color: isDarkMode ? colors.primary : _blue,
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(
+                                  Icon(
                                     Icons.arrow_forward_rounded,
                                     size: 14,
-                                    color: _blue,
+                                    color: isDarkMode ? colors.primary : _blue,
                                   ),
                                 ],
                               ),
@@ -479,9 +490,9 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.local_fire_department_rounded,
-                    color: _blue,
+                    color: isDarkMode ? colors.primary : _blue,
                     size: 26,
                   ),
                   const SizedBox(width: 12),
@@ -490,7 +501,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Streak ${progress.streakDays > 0 ? progress.streakDays : 5} hari. Keren!',
+                          'Streak ${progress.streakDays} hari. Keren!',
                           style: TextStyle(
                             color: colors.onSurface,
                             fontSize: 14.5,
@@ -499,7 +510,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Total ${progress.totalXp > 0 ? progress.totalXp : 360} XP · Target harianmu tercapai.',
+                          'Total ${progress.totalXp} XP · Target harianmu tercapai.',
                           style: TextStyle(
                             color: colors.onSurfaceVariant,
                             fontSize: 12,
@@ -587,10 +598,17 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                                 backgroundColor: isDarkMode
                                     ? colors.surfaceContainerHighest
                                     : Colors.white,
+                                side: BorderSide(
+                                  color: isDarkMode
+                                      ? colors.outlineVariant
+                                      : const Color(0xFFD6E4FF),
+                                ),
                                 labelStyle: TextStyle(
                                   color: _activeSequence == word
                                       ? Colors.white
-                                      : _blue,
+                                      : (isDarkMode
+                                          ? colors.onPrimaryContainer
+                                          : _blue),
                                   fontWeight: FontWeight.w800,
                                 ),
                                 onSelected: (_) {
@@ -651,7 +669,7 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
               height: 44,
               child: TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: _blue,
+                  foregroundColor: isDarkMode ? colors.primary : _blue,
                 ),
                 onPressed: () {
                   Navigator.pop(context);
