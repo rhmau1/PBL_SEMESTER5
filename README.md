@@ -1,10 +1,10 @@
 # LatihIsyarat
 
-LatihIsyarat adalah aplikasi Flutter untuk belajar dan mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z. MediaPipe mencari tangan, lalu Hybrid RBF SVM mengklasifikasikan huruf dari 1.867 fitur. Deteksi ini berjalan di perangkat Android. Backend autocorrect meminta saran kata dan spasi dari GPT setelah Latihan Bebas diakhiri.
+**LatihIsyarat** adalah aplikasi mobile Flutter untuk belajar dan mengenali **24 huruf ASL statis** (`A`–`Y` tanpa `J` dan `Z`). Deteksi lokasi tangan dijalankan di perangkat Android menggunakan **MediaPipe Hand Landmarker**, lalu klasifikasi huruf dilakukan secara offline memakai **Hybrid GLCM RBF SVM** pada **1.935 fitur (V2)** (dengan kompatibilitas penuh terhadap model **1.919 fitur (V1)** maupun model sebelumnya). Setelah sesi **Latihan Bebas** berakhir, aplikasi juga terhubung ke layanan backend HTTPS untuk memberi saran pemisahan kata dan koreksi ejaan otomatis.
 
-Dokumentasi ini mengikuti kode yang diperiksa pada 30 November 2026.
+---
 
-## Tim pengembang
+## Tim Pengembang
 
 | Nama | NIM | GitHub |
 | --- | --- | --- |
@@ -14,75 +14,74 @@ Dokumentasi ini mengikuti kode yang diperiksa pada 30 November 2026.
 | Sahrul Ramadhani | 244107020058 | [SahrulRamadhani29](https://github.com/SahrulRamadhani29) |
 | Silva Tria Alfares | 254107023001 | [silvatria](https://github.com/silvatria) |
 
-## Fitur aplikasi
+---
 
-- Video untuk latihan bebas dan pengujian target huruf, dengan stabilisasi hasil melalui `StableSign`.
-- Foto kamera dan Upload satu atau banyak gambar dari galeri. Pada Upload, foto yang ragu atau gagal diproses bisa diganti satu per satu.
-- Kamus dan petunjuk pose huruf. Model klasifikasi aktif mencakup 24 huruf statis. J dan Z membutuhkan gerakan dan belum menjadi kelas model ini.
-- Riwayat deteksi lokal memakai SQLite, termasuk media foto atau video yang disimpan oleh alur aplikasi.
-- Progres belajar, XP, streak, dan lima lencana: Terus Belajar, Bagus, Luar Biasa, Sempurna, dan Mustahil.
-- Onboarding empat langkah, pilihan bahasa Indonesia/Inggris, dan tampilan tema terang yang ditetapkan melalui `ThemeMode.light`.
-- Koreksi kata dan spasi setelah latihan bebas. Pengguna masuk dengan Google saat meminta koreksi. Riwayat menyimpan rangkaian deteksi asli.
+## Fitur Utama
 
-## Alur pengenalan huruf
+- **Mode Video (Latihan Bebas & Uji Target Huruf)**: Deteksi real-time pada stream kamera dengan stabilisasi `StableSign` (3 dari 4 hasil analisis terakhir sepakat). Pada Latihan Bebas, seluruh huruf yang terdeteksi tampil di panel live stream dengan **auto-scroll horizontal** tanpa pemotongan `...`.
+- **Mode Foto & Upload Multi-Gambar**: Ambil foto kamera atau pilih satu/banyak gambar dari galeri. Gambar yang ragu atau gagal deteksi dapat diganti satu per satu tanpa mengulang seluruh batch.
+- **Kamus Isyarat & Panduan Pose**: Panduan 26 huruf (`A`–`Z`) beserta instruksi pose tangan statis (`A`–`Y`) dan catatan huruf dinamis (`J` dan `Z`). Modal detail Kamus mengikuti tema aktif aplikasi.
+- **Tampilan Terang & Gelap (Light / Dark Mode)**: Pengaturan tema (`ThemeMode.light` / `ThemeMode.dark`) tersimpan permanen melalui `SharedPreferences` dengan kontras teks dan latar yang disesuaikan di seluruh halaman.
+- **Ringkasan Sesi & Saran Kata AI**: `SessionCompleteSheet` menampilkan **seluruh huruf hasil deteksi** (tanpa pembatasan jumlah huruf) serta saran koreksi kata/spasi dari backend HTTPS. Pemilihan saran hanya memperbarui tampilan ringkasan sementara riwayat asli tetap utuh.
+- **Riwayat Lokal & Gamifikasi**: Penyimpanan riwayat deteksi di SQLite (`DatabaseHelper` skema versi 4) bersama media foto/video lokal, sistem XP, streak harian, dan 5 lencana (*Terus Belajar*, *Bagus*, *Luar Biasa*, *Sempurna*, *Mustahil*).
+- **Lokalisasi Dwi-Bahasa & Onboarding**: Mendukung bahasa Indonesia dan Inggris serta alur onboarding 4 langkah saat pertama kali digunakan.
+
+---
+
+## Arsitektur Singkat Pengenalan Huruf
 
 ```text
-Foto kamera atau galeri
-    -> decode dan koreksi orientasi EXIF
-    -> MediaPipe menemukan 21 landmark tangan pada gambar berwarna
-    -> dua crop persegi berdasarkan landmark
-    -> grayscale, resize 28x28 lalu 64x64
-    -> HOG + LBP + Hu Moments + geometri kontur + fitur landmark
-    -> penyesuaian fitur dari mean/scale model
-    -> RBF SVM, pemeriksaan hasil crop
-    -> huruf diterima atau hasil belum yakin
+Foto / Upload Galeri
+  -> Single decode + orientasi EXIF + konversi buffer grayscale
+  -> StillImageHandDetector (MediaPipe IMAGE, numHands=1, timeout 15 detik)
+       retry 3 tahap: langsung -> padding tepi median 20% -> center-crop 60%
+  -> Dua crop persegi 64x64 (skala 1,06 & 1,14) + masking envelope tangan
+  -> Ekstraksi 1.935 fitur V2 (atau 1.919 V1) + mirror-aware RBF SVM di Worker Isolate
+  -> Keputusan berdasarkan kesepakatan crop (Foto) / margin skor >= 0,5 (Upload)
+
+Video Live Kamera
+  -> Feed adaptif MediaPipe LIVE_STREAM (sensor landmark dipetakan 0/90/180/270)
+  -> Pairing 1:1 frame luma (box-averaged) dengan landmark MediaPipe + aspect ratio
+  -> Crop 64x64 + ekstraksi fitur + mirror-aware RBF SVM (gap >= 0,25)
+  -> Stabilisasi StableSign (3/4 konsensus) -> rangkaian huruf sesi
 ```
 
-Video memakai Y-plane dari frame kamera dan landmark terbaru. Pengajuan inferensi berjarak minimal 250 ms dan menunggu inferensi sebelumnya selesai. `StableSign` memancarkan huruf ketika minimal tiga dari empat hasil analisis terakhir sepakat.
+### Komponen Vektor Fitur Hybrid GLCM V2 (1.935 Dimensi)
 
-| Fitur | Jumlah angka | Isi |
+| Blok Fitur | Dimensi | Ringkasan Perhitungan |
 | --- | ---: | --- |
-| HOG | 1.764 | Orientasi gradien pada gambar 64x64, sel 8x8, blok 2x2, 9 bin, L2-Hys. |
-| Uniform LBP | 40 | Histogram tekstur 10 bin pada empat wilayah gambar. |
-| Hu Moments | 7 | Momen bentuk dari mask biner. |
-| Geometri kontur | 4 | Aspect ratio, solidity, extent, circularity. |
-| Landmark | 52 | 42 koordinat X/Y ternormalisasi dan 10 jarak antartitik. |
-| Total | 1.867 | Vektor masukan klasifikasi Hybrid. |
+| **HOG** | 1.764 | Histogram gradien berakar pada crop 64×64 (sel 8×8, blok 2×2, 9 bin, `L2-Hys`). |
+| **Uniform LBP** | 40 | Histogram tekstur 10-bin pola seragam pada kuadran 2×2. |
+| **GLCM Haralick** | 24 | Co-occurrence simetris 16 level, jarak `d=2`, 4 arah (`0°, 45°, 90°, 135°`) × 6 statistik. |
+| **Hu Moments** | 7 | Tujuh momen bentuk log bertanda dari mask biner Otsu. |
+| **Geometri Kontur** | 4 | Aspect ratio, solidity, extent, dan circularity kontur tangan. |
+| **Rich Landmarks V2** | 96 | 42 koordinat `(x, y)` ternormalisasi + 10 jarak + 28 fitur pose lama + **16 fitur baru** (5 sudut sendi DIP, 5 sudut hook total, 6 rasio jangkauan & selisih jari). |
+| **Total** | **1.935** | Diterima oleh `SvmHogModel` (tetap mendukung aset **1.919**, **1.867**, **1.815**, **1.764**, dan **52**). |
 
-HOG dan LBP dihitung dari grayscale. Mask Otsu digunakan untuk Hu Moments dan geometri kontur. Lighting flattening, morfologi, dan connected components tersedia pada helper segmentasi, tetapi bukan rangkaian wajib Foto/Upload yang berhasil menggunakan landmark.
+Penjelasan alur lengkap, retry detektor, worker isolate, pembobotan fitur, hingga format biner `SHG1` terdokumentasi di [Arsitektur dan Alur Sistem Hybrid](docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md).
 
-Foto kamera memeriksa kesepakatan label dua crop. Upload juga memeriksa margin skor minimal 0,5 dan mencoba contrast stretching bila crop awal berbeda. Margin skor SVM ini berbeda dari batas confidence umum 50%. Hasil Hybrid saat ini memakai `agreement` dan tidak menyediakan probabilitas confidence.
+---
 
-Implementasi lengkap, termasuk ROI, resize, normalisasi landmark, keputusan hasil, dan riwayat, dijelaskan dalam [arsitektur dan alur sistem](docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md).
+## Model & Notebook Training
 
-## Model dan training
+- **Lokasi Aset Model Runtime**: [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) (format biner `SHG1` terkompresi gzip, 24 kelas huruf `A`–`Y` tanpa `J`/`Z`).
+- **Isolate Inferensi**: [`SvmHogClassifier`](lib/services/svm_hog_classifier.dart) memuat aset model sekali lalu memproses seluruh klasifikasi gambar/luma di worker `Isolate` terpisah agar UI tetap responsif.
+- **Training Colab**: [`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) melatih RBF SVM dari dataset ASL Alphabet (serta opsional folder foto kamera sendiri `EXTERNAL_TRAIN_DIR`) dengan pemisahan `train_test_split` **sebelum** augmentasi cermin dan rotasi kamera (`±12°` dan `±24°`), pembobotan `block_weights_1935()` (menekankan 54 fitur geometris invarian rotasi/cermin agar huruf berkait seperti `X` tidak tertukar `H`), dan ekspor langsung ke `svm_hog.bin.gz`.
+- Jika `assets/models/svm_hog.bin.gz` belum tersedia setelah clone atau setelah pembaruan model, jalankan notebook Colab tersebut lalu salin berkas `svm_hog.bin.gz` hasil ekspor ke folder [`assets/models/`](assets/models/).
 
-Model runtime adalah [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz). Aset berformat SHG1/gzip ini berukuran 34.932.485 byte, menyimpan 5.501 support vectors, dan mendukung 24 kelas. [`SvmHogClassifier`](lib/services/svm_hog_classifier.dart) menjalankan inferensi pada Dart isolate untuk memisahkan pekerjaan model dari isolate UI.
+Lihat pemisahan sumber aset dan lisensi pada [Sumber Aset dan Atribusi](THIRD_PARTY_ASSETS.md).
 
-[`Notebook Hybrid`](training/TRAINING_SVM_HYBRID_1867_COLAB.ipynb) memakai ASL Alphabet, seed 42, horizontal mirror, StandardScaler, dan pencarian dua kandidat RBF SVM dengan C=10 serta C=50. Kandidat dipilih dari macro-F1 validation, kemudian dilatih ulang pada semua fitur yang terkumpul. Fitur landmark diberi bobot 4 kali setelah scaling.
+---
 
-Notebook yang tercatat tidak menyimpan output training atau manifest yang mengikat ekspornya dengan aset runtime. Nilai C pemenang dan metrik training model aktif belum dibuktikan oleh berkas tersebut. Model biner juga tidak menyimpan C. Sumber gambar Kamus dan sumber training harus dibedakan, lihat [atribusi aset](THIRD_PARTY_ASSETS.md).
+## Koreksi Kata & Spasi (Backend Autocorrect)
 
-## Saran kata dan spasi
+Saat **Latihan Bebas** diakhiri dengan 2 sampai 120 huruf, [`LlmAutocorrectService`](lib/services/llm_autocorrect_service.dart) mendaftarkan token instalasi anonim dan mengirim rangkaian huruf ke backend melalui HTTPS. Backend memvalidasi kuota instalasi (SQLite) dan meminta saran ke GPT (`gpt-6.2-sol`), lalu menampilkan hingga 3 pilihan koreksi jika statusnya `corrected`. Konfigurasi server, rate limit, dan cara deploy VPS dijelaskan di [Panduan Backend Autocorrect](backend/autocorrect/README.md).
 
-Saat Latihan Bebas diakhiri dengan minimal dua huruf, Flutter mengirim rangkaian huruf ke backend melalui HTTPS. Backend membatasi kuota memakai token instalasi anonim dan meminta saran dari GPT-6.2 Sol dengan prompt dari `main`. Aplikasi menampilkan saran jika GPT mengembalikan koreksi. Pengguna bisa mengetuk saran untuk menerapkannya.
+---
 
-API key GPT disimpan di VPS. Cara build dan batas kuota ada di [panduan backend](backend/autocorrect/README.md).
+## Menjalankan & Menguji Aplikasi
 
-## Hasil uji foto di Vivo
-
-Uji melalui Upload pada Vivo 1918, tanggal 30 November 2026:
-
-| Set | Total foto | Benar | Salah | Belum yakin | Tangan tidak terdeteksi | Benar dari seluruh foto |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Foto pribadi | 73 | 41 | 25 | 7 | 0 | 56,16% |
-| Foto Drive | 24 | 11 | 5 | 1 | 7 | 45,83% |
-
-Kedua set pernah digunakan untuk evaluasi dan perbaikan. Nilai ini mengukur hasil pada foto yang sama, bukan akurasi pada test baru yang independen. [Laporan hasil per foto](docs/HASIL_UJI_VIVO_20261130.md) memuat pembanding, sumber bukti, dan batas hasilnya.
-
-## Menjalankan aplikasi
-
-Jalankan perintah dari root repo yang berisi `pubspec.yaml`:
+Jalankan dari root repositori yang berisi `pubspec.yaml`:
 
 ```bash
 git clone https://github.com/rhmau1/PBL_SEMESTER5.git
@@ -92,39 +91,34 @@ flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Ganti `ID_DEVICE` dengan ID perangkat Android. Aplikasi memakai alamat HTTPS VPS bawaan untuk koreksi teks. Anggota tim tidak perlu menambahkan konfigurasi saat menjalankan atau membangun APK.
+Pemeriksaan kode dan pengujian otomatis (sesuai [workflow CI](.github/workflows/ci.yml)):
 
-CI menetapkan Flutter 3.47.5. Konfigurasi proyek menggunakan Gradle 9.3.1, deklarasi AGP 9.1.0, target kompilasi Java/Kotlin 17, dan Android minimum API 24. SDK/NDK mengikuti versi Flutter yang digunakan. Versi package yang terpasang dicatat pada `pubspec.lock`.
+```bash
+flutter analyze
+flutter test
+```
 
-[Panduan kebutuhan sistem](REQUIREMENTS.md) menjelaskan setup JDK, versi dependensi, dan cara build APK.
+Detail kebutuhan SDK, versi paket terkunci, setup JDK/Android, dan langkah build APK dapat dilihat di [Panduan Kebutuhan Sistem](REQUIREMENTS.md).
 
-## Pengujian dan cakupan PBL
+---
 
-| Bidang | Implementasi dalam proyek |
-| --- | --- |
-| Pemrograman bergerak | Flutter, Riverpod, SQLite, plugin kamera, bridge preview CameraX, dan gamifikasi. |
-| Pembelajaran mesin | Hybrid RBF SVM, StandardScaler, notebook perbandingan metode, serta inferensi Dart. |
-| Pengolahan citra dan visi komputer | Orientasi gambar, grayscale, ROI MediaPipe, crop, resize, dan ekstraksi fitur. |
-| Penjaminan mutu perangkat lunak | Unit/widget test, pengujian native Espresso, integration test, dan GitHub Actions. |
-
-CI menjalankan `flutter pub get`, `flutter analyze`, dan `flutter test`. [Integration test perangkat fisik](integration_test/ui_journey_physical_test.dart) berisi enam `testWidgets` yang mencakup onboarding, navigasi deteksi, kamus, riwayat, progres, dan mode latihan. Keberadaan suite ini tidak menyatakan semua pemeriksaan sedang lulus atau seluruh jalur inferensi sudah diuji pada perangkat.
-
-## Struktur repo
+## Struktur Repositori
 
 ```text
-android/           Native Android, Gradle, bridge CameraX, dan MediaPipe IMAGE
-assets/            Model SVM, gambar panduan, lencana, dan maskot
-backend/           Layanan koreksi teks dan kuota per instalasi
-docs/              Arsitektur teknis dan laporan uji Vivo
-integration_test/  Skenario UI pada perangkat fisik
-lib/models/        Model data hasil, riwayat, dan gamifikasi
-lib/pages/         Halaman utama aplikasi
-lib/providers/     State riwayat dan progres
-lib/screens/       Deteksi, Upload, splash, dan onboarding
-lib/services/      Inferensi, deteksi tangan, database, dan koreksi teks
-lib/widgets/       Komponen UI dan lokalisasi
-test/              Unit test dan widget test
-training/          Notebook training/perbandingan model anggota tim
-pubspec.yaml       Batas dependensi dan deklarasi aset
+android/           Native Android, Gradle 9.3.1, bridge CameraX, dan StillImageHandLandmarker
+assets/            Model SVM (assets/models/svm_hog.bin.gz), gambar panduan (signs/), badges/, logo/
+backend/           Layanan HTTPS autocorrect berbasis Node.js + SQLite kuota & Docker Compose
+docs/              Dokumentasi arsitektur teknis dan alur sistem deteksi Hybrid
+integration_test/  Skenario UI end-to-end pada perangkat Android fisik
+lib/
+  models/          Model data prediksi, riwayat, panduan pose, dan gamifikasi
+  pages/           Halaman utama (Beranda, Deteksi, Kamus, Riwayat, Progres, Lencana, Panduan)
+  providers/       State Riverpod untuk riwayat dan progres gamifikasi
+  screens/         Kamera live/foto, Upload galeri, splash, dan onboarding
+  services/        Ekstraksi fitur, worker SVM, detektor still image, database SQLite, autocorrect
+  widgets/         Komponen UI, tema, lokalisasi, preview kamera, dan sheet hasil sesi
+test/              Unit test dan widget test (ekstraksi fitur, regresi foto, UI, tema, DB)
+training/          Notebook Google Colab training Hybrid GLCM SVM dan eksperimen perbandingan
+pubspec.yaml       Konfigurasi aset dan batas versi dependensi
 pubspec.lock       Versi dependensi hasil resolusi
 ```

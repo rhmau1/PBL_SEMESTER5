@@ -1,64 +1,61 @@
-# Sumber aset dan atribusi LatihIsyarat
+# Sumber Aset dan Atribusi LatihIsyarat
 
-Dokumen ini memisahkan sumber gambar panduan, model deteksi tangan, dan model klasifikasi huruf. Ketiganya mempunyai fungsi serta asal yang berbeda.
+Dokumen ini memisahkan asal dan lisensi gambar panduan, model deteksi titik tangan, model klasifikasi huruf, aset vektor UI, serta ikon/tipografi dalam aplikasi.
 
-## 1. Gambar panduan alfabet
+---
 
-Folder [`assets/signs/`](assets/signs/) berisi 24 gambar PNG, huruf A sampai Y tanpa J dan Z. Aplikasi memakainya sebagai contoh pose pada Kamus dan panduan huruf.
+## 1. Gambar Panduan Alfabet
 
-Catatan atribusi proyek menyatakan gambar tersebut dipotong dari `amer_sign2.png` dalam [Sign Language MNIST oleh Datamunge](https://www.kaggle.com/datasets/datamunge/sign-language-mnist), dengan lisensi dataset CC0: Public Domain. Sumber gambar panduan ini tidak membuktikan bahwa model Hybrid aktif dilatih menggunakan dataset yang sama.
+- **Lokasi**: [`assets/signs/`](assets/signs/) (`a.png` sampai `y.png`, tanpa `j.png` dan `z.png`).
+- **Penggunaan**: Contoh visual pose tangan pada halaman Kamus dan panduan pose huruf.
+- **Atribusi**: Gambar dipotong dari `amer_sign2.png` pada dataset [Sign Language MNIST oleh Datamunge](https://www.kaggle.com/datasets/datamunge/sign-language-mnist) berlisensi **CC0: Public Domain**.
+- **Catatan**: Huruf **J** dan **Z** membutuhkan gerakan dinamis sehingga tidak menjadi kelas pada model statis dan hanya disertai instruksi deskriptif di Kamus. Sumber gambar panduan terpisah dari sumber dataset training SVM.
 
-Huruf J dan Z memerlukan gerakan dan tidak menjadi kelas pada model statis aktif. Gambar panduan serta deskripsi huruf tidak menambah kelas model.
+---
 
 ## 2. MediaPipe Hand Landmarker
 
-Aplikasi menggunakan Google MediaPipe Hand Landmarker melalui plugin `hand_landmarker` untuk video dan MediaPipe Tasks Vision native untuk Foto/Upload. Native bridge merujuk aset `hand_landmarker.task` yang disediakan plugin.
+Aplikasi memanfaatkan **Google MediaPipe Hand Landmarker** melalui dua jalur resmi:
+1. **Stream Video Live**: Plugin Flutter [`hand_landmarker`](https://pub.dev/packages/hand_landmarker) (`^3.1.0`, mode `LIVE_STREAM`).
+2. **Foto & Upload Galeri**: Dependensi Android native `com.google.mediapipe:tasks-vision:0.10.29` melalui [`StillImageHandLandmarker.kt`](android/app/src/main/kotlin/com/example/sign_language/StillImageHandLandmarker.kt) (`RunningMode.IMAGE`), menggunakan aset model `hand_landmarker.task` bawaan plugin.
 
-- [Dokumentasi Hand Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker).
-- [Lisensi kode MediaPipe, Apache License 2.0](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE).
+Referensi dan lisensi:
+- [Dokumentasi MediaPipe Hand Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker)
+- [Lisensi MediaPipe (Apache License 2.0)](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE)
 
-MediaPipe menyediakan landmark tangan. Pipeline klasifikasi aplikasi memakai 21 pasangan X/Y, lalu menghitung 42 koordinat ternormalisasi dan 10 jarak. Koordinat Z serta sudut tidak dimasukkan ke 52 fitur tersebut. MediaPipe menentukan lokasi dan geometri tangan, sedangkan SVM menentukan huruf.
+Dari 21 titik `(x, y)` MediaPipe, aplikasi menghitung hingga **96 fitur geometris** pada skema V2 (atau 80 fitur pada V1 / 52 fitur pada model lama), termasuk normalisasi pusat pergelangan tangan, rasio kelurusan jari, sudut tekukan PIP/DIP/hook, topologi ibu jari terhadap buku jari, dan jangkauan jari relatif panjang telapak.
 
-## 3. Model Hybrid RBF SVM aktif
+---
 
-| Identitas | Nilai dari aset |
+## 3. Model Klasifikasi Hybrid GLCM RBF SVM
+
+| Atribut | Spesifikasi |
 | --- | --- |
-| Berkas | [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) |
-| Ukuran terkompresi | 34.932.485 byte, sekitar 34,93 MB |
-| Format biner | SHG1, dibungkus gzip |
-| Jumlah fitur | 1.867, gabungan HOG, Uniform LBP, Hu Moments, geometri kontur, dan landmark X/Y |
-| Jumlah kelas | 24 huruf statis |
-| Support vectors | 5.501 |
-| SHA-256 | `f8945f3efaf625f0c84c0936698668e33997465ec5b1d30a21074b0885c7ec8d` |
+| **Lokasi aset runtime** | [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) |
+| **Format biner** | Header `SHG1` dibungkus gzip (`StandardScaler` + parameter RBF SVC) |
+| **Dimensi fitur didukung** | **1.935 (Hybrid GLCM V2 — direkomendasikan)**, 1.919 (Hybrid GLCM V1), 1.867 (Hybrid), 1.815 (Multimodal), 1.764 (HOG), 52 (Landmark) |
+| **Jumlah kelas** | 24 huruf statis (`A`–`Y` tanpa `J` dan `Z`) |
+| **Sumber notebook training** | [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) |
 
-Kode training dan integrasi model dikembangkan dalam proyek LatihIsyarat. File runtime ini berupa parameter SVM biner, bukan file `.joblib` atau model CNN/TFLite.
+### Sumber Dataset Training pada Notebook
 
-### Sumber data yang terlihat pada notebook
+Notebook training di repositori ini mengambil dataset [ASL Alphabet (grassknoted)](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) melalui `kagglehub` (atau fallback `debashishsau/aslamerican-sign-language-aplhabet-dataset` / ZIP lokal), serta menyediakan opsi `EXTERNAL_TRAIN_DIR` untuk menambahkan foto kamera perangkat sendiri. Dataset yang dipakai tunduk pada lisensi masing-masing sumber dataset di Kaggle.
 
-Notebook [`TRAINING_SVM_HYBRID_1867_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_1867_COLAB.ipynb) mengunduh [ASL Alphabet oleh grassknoted](https://www.kaggle.com/datasets/grassknoted/asl-alphabet), mengambil 24 kelas, dan secara default menambahkan horizontal mirror. Notebook juga menyediakan `EXTERNAL_TRAIN_DIR`, yang kosong pada konfigurasi tersimpan.
+---
 
-Notebook yang tercatat tidak menyimpan output training atau manifest yang menghubungkan ekspornya dengan hash model aktif. Karena itu asal dataset, nilai C pemenang, dan metrik training aset aktif belum ditetapkan sebagai fakta hanya dari notebook tersebut. Riwayat sumber data perlu dibedakan dari hasil yang benar-benar terbukti pada berkas model dan pengujian aplikasi.
+## 4. Lencana dan Maskot (Karya Tim)
 
-Lisensi dataset mengikuti sumber dataset masing-masing. Atribusi Sign Language MNIST untuk gambar panduan tidak otomatis menjadi atribusi dataset training Hybrid. [Dokumentasi arsitektur](docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md) mencatat konfigurasi notebook dan batas bukti yang tersedia.
+Aset vektor SVG yang dibuat oleh tim LatihIsyarat untuk fitur gamifikasi, onboarding, dan branding:
+- [`assets/badges/keep_learning.svg`](assets/badges/keep_learning.svg)
+- [`assets/badges/good.svg`](assets/badges/good.svg)
+- [`assets/badges/excellent.svg`](assets/badges/excellent.svg)
+- [`assets/badges/perfect.svg`](assets/badges/perfect.svg)
+- [`assets/badges/impossible.svg`](assets/badges/impossible.svg)
+- [`assets/logo/signy_maskot.svg`](assets/logo/signy_maskot.svg)
 
-## 4. Lencana dan maskot
+---
 
-Aset yang dicatat proyek sebagai karya tim:
+## 5. Ikon dan Tipografi
 
-- `assets/badges/keep_learning.svg`
-- `assets/badges/good.svg`
-- `assets/badges/excellent.svg`
-- `assets/badges/perfect.svg`
-- `assets/badges/impossible.svg`
-- `assets/logo/signy_maskot.svg`
-
-Aset ini digunakan pada tampilan lencana, onboarding, dan identitas aplikasi.
-
-## 5. Ikon dan tipografi
-
-Ikon UI memakai Material Icons dari Flutter. Tema aplikasi menyatakan `fontFamily: 'Roboto'` dan tidak mendeklarasikan file font kustom pada `pubspec.yaml`.
-
-- [Material Design Icons dari Google](https://github.com/google/material-design-icons), Apache License 2.0.
-- [Lisensi Roboto pada repositori googlefonts/roboto-2](https://github.com/googlefonts/roboto-2/blob/main/LICENSE), Apache License 2.0.
-
-Daftar ini mencatat atribusi aset yang dibahas di sini. Dependensi Flutter dan Android tetap mempunyai lisensi masing-masing pada distribusi paketnya.
+- **Ikon UI**: Material Icons bawaan Flutter ([Material Design Icons](https://github.com/google/material-design-icons), Apache License 2.0).
+- **Tipografi**: `Roboto` bawaan tema Flutter ([Google Fonts Roboto](https://github.com/googlefonts/roboto-2/blob/main/LICENSE), Apache License 2.0) tanpa file font kustom di `pubspec.yaml`.

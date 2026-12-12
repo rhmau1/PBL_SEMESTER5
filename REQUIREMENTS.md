@@ -1,27 +1,28 @@
-# Kebutuhan sistem dan cara menjalankan LatihIsyarat
+# Kebutuhan Sistem dan Cara Menjalankan LatihIsyarat
 
-Flutter menangani aplikasi mobile, MediaPipe mendeteksi tangan, dan Hybrid RBF SVM melakukan klasifikasi di perangkat. Koreksi teks memerlukan akses internet dan backend.
+Flutter mengelola antarmuka dan pipeline kamera di perangkat bergerak, **MediaPipe** mendeteksi 21 titik tangan, dan **Hybrid GLCM RBF SVM** melakukan klasifikasi huruf secara offline di dalam worker isolate. Fitur saran kata/spasi pasca-sesi memerlukan koneksi internet ke backend HTTPS.
 
-## 1. Lingkungan pengembangan
+---
 
-| Komponen | Konfigurasi dan sumbernya |
+## 1. Lingkungan Pengembangan
+
+| Komponen | Konfigurasi & Sumber |
 | --- | --- |
-| Flutter | CI menetapkan `3.47.5 stable` dalam `.github/workflows/ci.yml`. Gunakan versi ini untuk menyamakan lingkungan tim dengan CI. |
-| Dart | Batas SDK pada `pubspec.yaml` adalah `^3.13.2`. Gunakan Dart yang disertakan Flutter, bukan instalasi terpisah. |
-| Java | Target kompilasi Java/Kotlin adalah 17. JDK 17 menjadi acuan setup proyek. JVM yang menjalankan Gradle perlu kompatibel dengan Gradle dan AGP, dan berbeda konsep dari target bytecode. |
-| Android SDK | `compileSdk` dan `targetSdk` mengikuti Flutter SDK melalui `flutter.compileSdkVersion` dan `flutter.targetSdkVersion`. Flutter 3.47.2 yang dipakai pada build lokal uji menggunakan API 36. Periksa nilai bawaan bila versi Flutter diganti. |
-| Android Build Tools | Tidak ditetapkan langsung melalui `buildToolsVersion` dalam aplikasi. Ikuti kebutuhan toolchain Android yang digunakan. |
-| Android NDK | Mengikuti `flutter.ndkVersion`. Flutter 3.47.2 pada build lokal uji menggunakan `28.2.13676358`. |
-| Gradle | Wrapper menetapkan `9.3.1`, lihat `android/gradle/wrapper/gradle-wrapper.properties`. |
-| Android Gradle Plugin | Deklarasi plugin menetapkan `9.1.0`, lihat `android/settings.gradle.kts`. |
-| Kotlin | Deklarasi plugin pada settings menetapkan `2.4.0`. Target kompilasi aplikasi memakai `JVM_17`. |
-| Android minimum | `minSdk=24` pada `android/app/build.gradle.kts`. |
+| **Flutter** | CI menetapkan `3.47.5 stable` pada [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Gunakan versi ini agar lingkungan tim seragam dengan CI. |
+| **Dart** | Batas SDK pada [`pubspec.yaml`](pubspec.yaml) adalah `^3.13.2`. Gunakan Dart bawaan dari Flutter SDK, bukan instalasi terpisah. |
+| **Java / JDK** | Target kompilasi aplikasi adalah Java 17 (`JavaVersion.VERSION_17`, `JVM_17`). Gunakan JDK yang kompatibel dengan Gradle 9.3.1 dan AGP 9.1.0. |
+| **Android SDK & NDK** | Mengikuti konfigurasi Flutter SDK (`flutter.compileSdkVersion`, `flutter.targetSdkVersion`, dan `flutter.ndkVersion`). |
+| **Gradle** | Wrapper menetapkan `9.3.1` pada [`android/gradle/wrapper/gradle-wrapper.properties`](android/gradle/wrapper/gradle-wrapper.properties). |
+| **Android Gradle Plugin** | Versi `9.1.0` pada [`android/settings.gradle.kts`](android/settings.gradle.kts). |
+| **Kotlin** | Plugin `org.jetbrains.kotlin.android` versi `2.4.0` pada [`android/settings.gradle.kts`](android/settings.gradle.kts). |
+| **Android Minimum** | `minSdk = 24` (Android 7.0 Nougat) pada [`android/app/build.gradle.kts`](android/app/build.gradle.kts). |
+| **MediaPipe Native** | `com.google.mediapipe:tasks-vision:0.10.29` pada [`android/app/build.gradle.kts`](android/app/build.gradle.kts). |
 
-Berkas konfigurasi yang dirujuk: [pubspec.yaml](pubspec.yaml), [Gradle aplikasi](android/app/build.gradle.kts), [settings Android](android/settings.gradle.kts), dan [workflow CI](.github/workflows/ci.yml).
+---
 
-## 2. Menyiapkan komputer
+## 2. Menyiapkan Lingkungan Komputer
 
-Pasang Flutter, Android SDK, dan JDK, lalu periksa:
+Pasang Flutter SDK, Android SDK, dan JDK 17+, lalu verifikasi:
 
 ```bash
 flutter --version
@@ -29,21 +30,23 @@ flutter doctor -v
 flutter doctor --android-licenses
 ```
 
-Jika Flutter menggunakan direktori Java yang keliru, arahkan ke lokasi JDK yang terpasang. Contoh Windows berikut memakai path pengganti, sehingga harus disesuaikan:
+Jika Flutter menunjuk direktori JDK yang keliru, arahkan ke JDK yang terpasang:
 
 ```powershell
+# Windows (sesuaikan path JDK Anda)
 flutter config --jdk-dir="C:\path\ke\jdk-17"
 ```
 
-Contoh Linux atau macOS:
-
 ```bash
+# Linux / macOS
 flutter config --jdk-dir="/path/ke/jdk-17"
 ```
 
-Periksa kembali `Java binary at` pada `flutter doctor -v`. Nilai `sourceCompatibility=17` tidak dengan sendirinya membuktikan JVM versi lain menjadi penyebab error. Cocokkan pesan error dengan versi Gradle, AGP, dan Java yang benar-benar digunakan.
+---
 
-## 3. Mengambil proyek dan memasang dependensi
+## 3. Dependensi dan Aset Model
+
+### 3.1 Mengambil Proyek & Dependensi
 
 ```bash
 git clone https://github.com/rhmau1/PBL_SEMESTER5.git
@@ -51,44 +54,51 @@ cd PBL_SEMESTER5
 flutter pub get
 ```
 
-Jalankan perintah Flutter dari folder yang berisi `pubspec.yaml`. Simpan `pubspec.lock` dalam Git. `pubspec.yaml` menyatakan batas versi yang diizinkan, sedangkan `pubspec.lock` menyimpan versi yang dipilih. Jangan mengganti dependensi lewat `flutter pub upgrade` ketika hanya ingin menyamakan lingkungan.
+Gunakan `flutter pub get` (bukan `flutter pub upgrade`) saat menyamakan lingkungan agar resolusi [`pubspec.lock`](pubspec.lock) tetap konsisten.
 
-Versi langsung pada lockfile yang diperiksa:
-
-| Package | Versi di `pubspec.lock` | Fungsi |
+| Package | Versi Deklarasi | Fungsi Utama |
 | --- | --- | --- |
-| `camera` | `0.12.1` | Foto, rekaman, dan stream frame kamera. |
-| `camera_android_camerax` | `0.7.4+7` | Backend CameraX Android yang dipakai bridge preview. |
-| `camera_platform_interface` | `2.14.0` | Antarmuka plugin kamera. |
-| `hand_landmarker` | `3.1.0` | Plugin landmark tangan MediaPipe pada stream kamera. |
-| `image` | `4.9.2` | Decode, orientasi EXIF, crop, grayscale, dan resize gambar. |
-| `image_picker` | `1.2.4` | Memilih satu atau beberapa gambar dari galeri. |
-| `path_provider` | `2.1.6` | Menentukan direktori penyimpanan aplikasi. |
-| `sqflite` | `2.4.4+1` | Riwayat lokal SQLite. |
-| `path` | `1.9.1` | Menyusun path berkas. |
-| `flutter_riverpod` | `2.6.1` | State riwayat dan progres gamifikasi. |
-| `flutter_svg` | `2.3.2` | Aset SVG seperti lencana dan maskot. |
-| `shared_preferences` | `2.5.6` | Status onboarding dan pilihan bahasa aplikasi. |
-| `flutter_localizations` | Dari Flutter SDK | Lokalisasi komponen Flutter untuk bahasa Indonesia dan Inggris. |
+| `camera` | `^0.12.1` | Pengambilan foto, perekaman video, dan image stream YUV420. |
+| `camera_android_camerax` | `0.7.4+7` | Backend CameraX Android beserta bridge geometri preview. |
+| `camera_platform_interface` | `^2.13.1` | Antarmuka platform plugin kamera. |
+| `hand_landmarker` | `^3.1.0` | Plugin MediaPipe Hand Landmarker (`LIVE_STREAM`) untuk video live. |
+| `image` | `4.9.2` | Decode gambar, orientasi EXIF, grayscale, rotasi, crop, dan resize. |
+| `image_picker` | `^1.2.3` | Memilih satu atau banyak foto dari galeri untuk mode Upload. |
+| `path_provider` | `2.1.6` | Direktori penyimpanan lokal untuk foto dan rekaman video. |
+| `sqflite` | `^2.4.2` | Database riwayat deteksi lokal SQLite (skema versi 4). |
+| `path` | `1.9.1` | Utilitas penyusunan path berkas. |
+| `flutter_riverpod` | `2.6.1` | Manajemen state riwayat dan progres gamifikasi. |
+| `flutter_svg` | `^2.3.2` | Rendering aset vektor SVG untuk lencana dan maskot. |
+| `shared_preferences` | `^2.5.6` | Penyimpanan status onboarding, preferensi bahasa, dan pilihan tema (terang/gelap). |
+| `flutter_localizations` | Dari Flutter SDK | Lokalisasi UI bahasa Indonesia dan Inggris. |
 
-MediaPipe untuk Foto/Upload juga memakai dependensi native `com.google.mediapipe:tasks-vision:0.10.29` pada Gradle aplikasi. Versi package Dart saja tidak mencakup seluruh dependensi Android.
+### 3.2 Menyiapkan Aset Model SVM (`assets/models/svm_hog.bin.gz`)
 
-## 4. Menjalankan di Android
+Aplikasi dan sebagian test model memuat aset terkompresi gzip pada [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz). Pastikan berkas model tersebut tersedia sebelum membangun APK atau menjalankan seluruh suite test:
 
-Aktifkan Developer Options dan USB debugging, sambungkan kabel data, lalu izinkan komputer pada dialog di HP.
+1. Buka [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) di Google Colab.
+2. Jalankan seluruh sel training untuk mengekspor berkas `svm_hog.bin.gz` (skema V2 **1.935 fitur** atau kompatibel V1 **1.919 fitur**).
+3. Salin hasil ekspor ke `assets/models/svm_hog.bin.gz` pada root repositori.
+
+---
+
+## 4. Menjalankan di Perangkat Android
+
+Aktifkan **Developer Options** dan **USB Debugging** pada HP Android, sambungkan via USB, lalu jalankan:
 
 ```bash
 flutter devices
 flutter run -d ID_DEVICE
 ```
 
-Ganti `ID_DEVICE` dengan ID dari daftar perangkat. Deteksi SVM dan MediaPipe berjalan di perangkat. Untuk koreksi teks, aplikasi memakai alamat HTTPS VPS bawaan dan memerlukan internet.
+- Deteksi tangan (MediaPipe) dan klasifikasi huruf (RBF SVM) berjalan penuh secara offline di perangkat.
+- Fitur koreksi kata/spasi pasca-Latihan Bebas otomatis memakai alamat HTTPS backend bawaan (lihat [Panduan Backend Autocorrect](backend/autocorrect/README.md)).
 
-API key GPT disimpan pada backend. Konfigurasi server dan kuota instalasi ada di [panduan backend](backend/autocorrect/README.md).
+---
 
-## 5. Pemeriksaan dan pengujian
+## 5. Pemeriksaan Kode dan Pengujian
 
-Perintah yang dijalankan CI:
+### 5.1 Pemeriksaan Standar (CI)
 
 ```bash
 flutter pub get
@@ -96,46 +106,55 @@ flutter analyze
 flutter test
 ```
 
-Untuk memeriksa regresi Upload, threshold, geometri landmark, dan navigasi yang terkait dengan perbaikan foto:
+### 5.2 Suite Pengujian Terkait Pipeline Deteksi & UI
 
 ```bash
-flutter test test/upload_screen_test.dart test/frontend_backend_boundary_test.dart test/photo_prediction_regression_test.dart test/widget_test.dart
+flutter test test/svm_hog_model_test.dart test/svm_hog_input_test.dart test/photo_prediction_regression_test.dart test/camera_modes_test.dart test/upload_screen_test.dart test/widget_test.dart
 ```
 
-Pengujian integrasi membutuhkan perangkat Android dan memakai entrypoint terpisah:
+Ringkasan cakupan suite test yang tersedia di folder [`test/`](test/):
+- **Pipeline ML & Input**: `svm_hog_model_test.dart` (verifikasi 1.919 & 1.935 V2, invarian cermin, `X` vs `H`), `svm_hog_input_test.dart` (rotasi luma box-averaged, crop 64×64, grayscale transfer, `maskHandEnvelope64`), `photo_prediction_regression_test.dart` (`remapSensorLandmarks`, unmapping padding/center-crop, retry 3 tahap MediaPipe), `stable_sign_test.dart`.
+- **Kamera & Preview**: `camera_preview_size_test.dart`, `camera_preview_layout_test.dart`, `camera_native_preview_layout_test.dart`, `camera_modes_test.dart` (termasuk auto-scroll horizontal `LiveResultCard` dan kelengkapan huruf di sheet hasil).
+- **UI, Tema, Riwayat & Backend**: `widget_test.dart` (termasuk dark/light mode & modal Kamus), `upload_screen_test.dart`, `session_autocorrect_display_test.dart`, `history_item_test.dart`, `history_page_test.dart`, `history_provider_test.dart`, `frontend_backend_boundary_test.dart`, `gamification_test.dart`, `guide_page_test.dart`, `onboarding_screen_test.dart`, `splash_screen_test.dart`, `snack_bar_width_test.dart`.
+
+### 5.3 Integration Test Perangkat Fisik
+
+Memerlukan perangkat Android fisik yang terhubung:
 
 ```bash
 flutter test integration_test/ui_journey_physical_test.dart -d ID_DEVICE
 ```
 
-Jangan menyimpulkan semua pengujian lulus hanya karena sebuah APK berhasil dibangun. Periksa hasil `flutter analyze` dan setiap suite test secara terpisah. [Laporan Vivo](docs/HASIL_UJI_VIVO_20261130.md) mengukur prediksi foto lewat Upload, bukan kelulusan seluruh unit test.
+---
 
 ## 6. Membuat APK
 
-APK debug dengan koreksi teks melalui VPS:
+Build APK debug:
 
 ```bash
 flutter build apk --debug
 ```
 
-Output: `build/app/outputs/flutter-apk/app-debug.apk`.
+Output berada di `build/app/outputs/flutter-apk/app-debug.apk`.
 
-APK release per arsitektur CPU:
+Build APK release per arsitektur CPU:
 
 ```bash
 flutter build apk --release --split-per-abi
 ```
 
-Output arm64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Konfigurasi release proyek saat ini masih memakai signing debug pada Gradle aplikasi. Siapkan signing release untuk distribusi resmi.
+Output ARM64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Konfigurasi release pada Gradle saat ini masih memakai `signingConfig = signingConfigs.getByName("debug")`; siapkan keystore release tersendiri sebelum distribusi produksi.
 
-## 7. Masalah yang sering ditemui
+---
 
-| Gejala | Pemeriksaan |
+## 7. Troubleshooting
+
+| Gejala | Solusi |
 | --- | --- |
-| `No pubspec.yaml file found` | Pindah ke root repo yang berisi `pubspec.yaml`. |
-| Perangkat `unauthorized` | Buka kunci HP dan izinkan debugging USB untuk komputer ini. |
-| Paket atau import belum terbaca | Jalankan `flutter pub get`, lalu muat ulang analysis server editor. |
-| Build Java/Gradle gagal | Baca error kompilasi dan periksa Java yang dipakai melalui `flutter doctor -v`. |
-| Perubahan bridge kamera belum terlihat | Hentikan aplikasi lalu build dan jalankan ulang karena kode native tidak diperbarui lewat hot reload. |
-| Tangan tidak terdeteksi saat Upload | Coba foto dengan seluruh jari terlihat, beri jarak tangan dari wajah/badan, lalu gunakan Ganti foto. Pesan ini berasal dari tahap MediaPipe, sebelum prediksi SVM. |
-| Saran koreksi tidak muncul | Periksa alamat HTTPS backend dan koneksi internet. Koreksi dipanggil setelah Latihan Bebas dengan minimal dua huruf. Saran muncul jika model mengembalikan koreksi. |
+| `No pubspec.yaml file found` | Pastikan terminal berada di root repositori yang berisi `pubspec.yaml`. |
+| `Unable to load asset: assets/models/svm_hog.bin.gz` | Pastikan file hasil ekspor Colab sudah disalin ke `assets/models/svm_hog.bin.gz` lalu jalankan `flutter pub get`. |
+| Perangkat berstatus `unauthorized` | Buka kunci layar HP dan setujui dialog izin USB debugging. |
+| Build Java/Gradle gagal | Periksa versi JDK aktif lewat `flutter doctor -v` dan sesuaikan dengan target Java 17 / Gradle 9.3.1. |
+| Perubahan Kotlin/native belum berpengaruh | Hentikan aplikasi lalu bangun ulang (`flutter run`), karena perubahan kode Android native tidak masuk lewat hot reload. |
+| MediaPipe gagal mendeteksi tangan pada Foto/Upload | Pastikan pencahayaan cukup, seluruh jari terlihat dalam frame, dan tidak ada lebih dari satu tangan; manfaatkan tombol **Ganti foto** pada mode Upload. |
+| Saran koreksi kata tidak muncul | Periksa koneksi internet dan status `/healthz` backend; saran hanya dipanggil jika Latihan Bebas berakhir dengan minimal 2 huruf. |
