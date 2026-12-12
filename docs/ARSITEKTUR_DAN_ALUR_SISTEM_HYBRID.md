@@ -1,136 +1,124 @@
-# Arsitektur dan alur deteksi Hybrid SVM
+# Arsitektur dan Alur Deteksi Hybrid GLCM SVM
 
-Aplikasi mengenali 24 huruf ASL statis, A sampai Y tanpa J dan Z, dengan Hybrid RBF SVM. Deteksi tangan memakai MediaPipe. Klasifikasi berjalan di perangkat. Koreksi teks memakai backend HTTPS dengan kuota per instalasi.
+LatihIsyarat mengenali **24 huruf ASL statis** (`A`–`Y` tanpa `J` dan `Z`) secara *on-device* dengan menggabungkan **MediaPipe Hand Landmarker** dan **Hybrid GLCM RBF SVM** (**1.935 fitur V2** atau **1.919 fitur V1**). Setelah sesi Latihan Bebas berakhir, aplikasi memanggil backend HTTPS opsional untuk koreksi kata dan pemisahan spasi berbasis LLM.
 
-## 1. Alur foto, upload, dan video
+---
+
+## 1. Gambaran Alur End-to-End
 
 ```mermaid
 flowchart TD
-    FILE["Foto kamera atau upload galeri"] --> ORIENT["Decode dan koreksi orientasi EXIF"]
-    ORIENT --> MPIMAGE["MediaPipe IMAGE: cari tepat satu tangan pada gambar berwarna"]
-    MPIMAGE -->|"Tidak ada atau lebih dari satu tangan"| ERROR["Tampilkan alasan dan minta foto lain"]
-    MPIMAGE -->|"21 landmark X/Y"| ROI["Tentukan kotak tangan dari landmark"]
-    ORIENT --> GRAY["Hitung grayscale dari gambar berorientasi benar"]
-    ROI --> CROP["Dua crop persegi: padding 1,05 dan 1,12"]
-    GRAY --> CROP
-    CROP --> RESIZE["Resize 28x28 dengan average, lalu 64x64 dengan linear"]
-    RESIZE --> HOG["HOG: 1.764 angka"]
-    RESIZE --> LBP["Uniform LBP: 40 angka"]
-    RESIZE --> MASK["Mask berdasarkan selisih latar dan Otsu"]
-    MASK --> HU["Hu Moments: 7 angka"]
-    MASK --> GEO["Geometri kontur: 4 angka"]
-    MPIMAGE --> LAND["Koordinat X/Y ternormalisasi dan jarak: 52 angka"]
-    HOG --> VECTOR["Gabungkan 1.867 fitur per crop"]
-    LBP --> VECTOR
-    HU --> VECTOR
-    GEO --> VECTOR
-    LAND --> VECTOR
-    VECTOR --> SCALE["Sesuaikan fitur memakai mean dan scale tersimpan"]
-    SCALE --> SVM["RBF SVM: voting pasangan kelas dan skor"]
-    SVM --> DECISION["Periksa hasil kedua crop sesuai mode"]
-    DECISION --> RESULT["Huruf diterima atau hasil belum yakin"]
-    RESULT --> HISTORY["Simpan hasil diterima ke riwayat"]
-    VIDEO["Video: frame Y-plane dan landmark terbaru"] --> LIVECROP["Sampling luma, rotasi, dan crop dari landmark"]
-    LIVECROP --> RESIZE
-    VIDEO --> LAND
-    SVM --> STABLE["Video: StableSign, minimal 3 dari 4 hasil analisis"]
-    STABLE --> SEQUENCE["Rangkaian huruf latihan bebas"]
-    SEQUENCE --> RAWSTORE["Simpan rangkaian asli saat sesi diakhiri"]
-    SEQUENCE -->|"Akhiri sesi dengan minimal dua huruf"| BACKEND["Backend periksa token instalasi dan kuota"]
-    BACKEND --> LLM["GPT-6.2 Sol memberi saran kata dan spasi"]
-    LLM -->|"Ada saran koreksi"| SUGGEST["Tampilkan saran untuk dipilih pengguna"]
+    FILE["Foto Kamera atau Upload Galeri"] --> DECODE["Single Decode + EXIF Orientation + Buffer Grayscale"]
+    DECODE --> MPDETECT["StillImageHandDetector: MediaPipe IMAGE (numHands=1, timeout 15d)"]
+    MPDETECT -->|"Gagal langsung"| RETRY2["Retry 2: Padding Tepi Median 20%"]
+    RETRY2 -->|"Gagal"| RETRY3["Retry 3: Center Crop 60%"]
+    MPDETECT -->|"21 Landmark (x,y)"| STILLGRAY["TransferableTypedData Grayscale ke Worker Isolate"]
+    RETRY2 -->|"Unmap Landmark"| STILLGRAY
+    RETRY3 -->|"Unmap Landmark"| STILLGRAY
+    RETRY3 -->|"Kosong"| ERR["Tampilkan Pesan HandImageException"]
+
+    VIDEO["Video Live: Frame YUV420"] --> MPFEED["Feed Adaptif MediaPipe LIVE_STREAM (90ms idle / 180ms aktif)"]
+    MPFEED --> PAIR["Pairing 1:1 Frame Luma + Landmark + Remap Orientasi (0/90/180/270)"]
+    PAIR --> LUMA["Box-Averaged Luma Sampling + Rotasi Sensor"]
+
+    STILLGRAY --> ROI["Crop ROI Native 64x64 (skala 1,06 & 1,14) + Median Fill"]
+    LUMA --> ROI
+    ROI --> ENV["Masking Envelope Tangan 64x64 + Normalisasi Kontras 5%-95%"]
+    ENV --> FEAT["Ekstraksi 1.935 Fitur V2 (HOG + LBP + GLCM + Hu + Kontur + 96 Landmark)"]
+    FEAT --> SVM["Worker Isolate: Mirror-Aware RBF SVM (4 varian crop & cermin)"]
+
+    SVM --> DECISION["Keputusan Mode (Foto / Upload Margin >= 0,5 / Live Gap >= 0,25)"]
+    DECISION -->|"Video"| STABLE["StableSign (konsensus 3 dari 4 hasil analisis)"]
+    DECISION -->|"Foto / Upload"| SAVE["Simpan Riwayat SQLite v4"]
+    STABLE --> SEQ["Rangkaian Huruf Sesi (Auto-Scroll Live + Lengkap di Result Sheet)"]
+    SEQ -->|"Selesai sesi (>= 2 huruf)"| SAVE
+    SEQ -->|"Selesai sesi (2..120 huruf)"| BACKEND["Backend HTTPS Autocorrect + Token Instalasi"]
+    BACKEND --> SUGGEST["Tampilkan hingga 3 Saran Kata & Spasi"]
 ```
 
-Diagram menunjukkan jalur utama ketika MediaPipe berhasil membaca tangan. Video juga mempunyai jalur `classifyLuma` ketika landmark tidak tersedia atau sudah lebih dari 600 ms. Jalur ini memakai persiapan gambar berbasis segmentasi dan berbeda dari jalur Hybrid dengan landmark.
+---
 
-### Foto dan upload sebelum masuk model
+## 2. Pipeline Foto dan Upload Galeri
 
-1. [`SvmHogInput.decode`](../lib/services/svm_hog_input.dart) memakai `decodeImage` dan `bakeOrientation` dari package `image` untuk membaca berkas serta menerapkan orientasi EXIF.
-2. [`StillImageHandDetector`](../lib/services/still_image_hand_detector.dart) menyiapkan gambar dengan sisi terpanjang maksimal 1.024 piksel, kemudian mengirim JPEG berwarna ke native Android melalui `MethodChannel`. Gambar untuk menentukan landmark ini terpisah dari gambar sumber yang dibaca backend untuk crop.
-3. [`StillImageHandLandmarker.kt`](../android/app/src/main/kotlin/com/example/sign_language/StillImageHandLandmarker.kt) menjalankan MediaPipe dalam `RunningMode.IMAGE` pada CPU. Detektor mencari maksimal dua tangan dengan ambang detection dan presence masing-masing 0,35. Aplikasi menerima gambar yang menghasilkan tepat satu tangan dengan 21 landmark.
-4. Backend membaca gambar sumber, membetulkan orientasinya, lalu menggunakan nilai minimum dan maksimum X/Y landmark sebagai ROI (*region of interest*). Grayscale dihitung dengan `0.299R + 0.587G + 0.114B`.
-5. `prepareHandCropFromNormalizedRoi` membuat dua crop persegi dengan skala 1,05 dan 1,12 terhadap sisi kotak landmark terpanjang. Area yang melewati batas foto diisi nilai grayscale rata-rata gambar. Crop yang lebih lebar tetap berpusat pada kotak yang sama.
-6. Setiap crop diperkecil menjadi 28x28 dengan `Interpolation.average`, lalu diperbesar menjadi 64x64 dengan `Interpolation.linear`. Pembesaran ini menyesuaikan ukuran input ekstraksi fitur dan tidak menambah detail asli.
+Alur Foto kamera dan Upload galeri ditangani oleh [`SignClassifier._classifyStillImage`](../lib/services/sign_classifier.dart), [`StillImageHandDetector`](../lib/services/still_image_hand_detector.dart), dan [`StillImageHandLandmarker.kt`](../android/app/src/main/kotlin/com/example/sign_language/StillImageHandLandmarker.kt):
 
-Lighting flattening, connected components, serta operasi morfologi ada pada helper segmentasi `prepareHandCrops`. Ketiganya bukan langkah wajib pada jalur Foto/Upload yang berhasil memakai landmark. Jalur Foto/Upload juga tidak otomatis beralih ke segmentasi saat MediaPipe gagal. Pesan kegagalannya ditampilkan kepada pengguna.
+1. **Single Decode & Grayscale Sekali Jalan**: `loadImageWithGray` mendekode gambar sekali (mengoreksi orientasi EXIF via `SvmHogInput.decode`, membatasi sisi terpanjang ke `1.024` piksel) sekaligus membentuk buffer luminance 8-bit (`imageToGrayBytes`) untuk dikirim lewat `TransferableTypedData` tanpa decode ulang di isolate SVM.
+2. **Deteksi MediaPipe IMAGE dengan 3 Tahap Retry**:
+   - Native Android menjalankan `HandLandmarker` (`RunningMode.IMAGE`, CPU, `numHands = 1`, threshold `0.25`, error handling `catch Throwable`) dengan timeout Dart **15 detik**.
+   - Jika deteksi langsung kosong, `StillImageHandDetector.detect` mencoba **Pass 2 (padding tepi median 20%)** untuk tangan yang menyentuh tepi frame dan mengembalikan koordinat ke skala gambar asli lewat `mapPaddedLandmarkToOriginal`.
+   - Jika masih kosong, dicoba **Pass 3 (center-crop 60%)** untuk tangan kecil pada foto berlatar luas dan dipetakan kembali lewat `mapCenterCropLandmarkToOriginal`.
+   - Jika tetap gagal, dilempar `HandImageException` dengan pesan spesifik tanpa meneruskan prediksi palsu.
+3. **Klasifikasi di Worker Isolate**: `classifyGrayWithLandmarks` mengirimkan buffer grayscale, dimensi asli, dan 21 landmark ke [`SvmHogClassifier`](../lib/services/svm_hog_classifier.dart) dengan timeout 30 detik (`killOnTimeout: false`).
 
-### Video sebelum masuk model
+---
 
-Kamera mengirim frame dan bidang luminansi Y. Pemberian frame ke MediaPipe dibatasi interval minimal 80 ms. Pengajuan inferensi SVM berjarak minimal 250 ms dan hanya berjalan ketika inferensi sebelumnya selesai. Karena itu, jumlah frame yang dianalisis mengikuti durasi sesi dan kecepatan perangkat.
+## 3. Pipeline Video Live Kamera
 
-`fromLuma` membaca Y-plane dengan memperhatikan stride dan pixel stride, melakukan sampling berdasarkan ukuran frame, lalu memutar gambar sesuai orientasi sensor. Jalur dengan landmark membuat dua crop yang kemudian mengikuti resize dan ekstraksi fitur yang sama. Koreksi rasio aspek fitur landmark pada berkas foto dikirim melalui `imageAspectRatio`, sedangkan pemanggilan Hybrid video saat ini memakai nilai default 1,0.
+Alur Video real-time dijalankan oleh [`CameraScreen`](../lib/screens/camera_screen.dart):
 
-## 2. Ekstraksi fitur sebelum klasifikasi SVM
+1. **Throttling Adaptif & Anti-Drop**: Frame dari `CameraController` (`ResolutionPreset.medium`, `yuv420`) hanya diteruskan ke `plugin.processFrame` ketika `!_mpBusy && !_processingFrame` dengan jeda minimal `80 ms` dan `90 ms` saat mencari tangan (`180 ms` saat tangan sudah terlacak). Pendekatan ini mencegah penumpukan salinan Y-plane dan konversi YUV→ARGB yang terbuang sia-sia.
+2. **Pairing Frame & Landmark 1:1**: Setiap kali Y-plane dikirim ke MediaPipe, salinan buffer, stride, dan orientasi sensor disimpan dalam `_PendingMpFrame` dengan watchdog reset **300 ms** dan `onError` reset pada `landmarkStream`.
+3. **Remapping Orientasi Sensor**: `remapSensorLandmarks(raw, sensorOrientation)` memetakan koordinat sensor mentah dari plugin `hand_landmarker` (`0°`, `90°`, `180°`, `270°`) ke orientasi tegak yang persis sama dengan hasil rotasi `SvmHogInput.fromLuma`.
+4. **Sampling Luma & Aspect Ratio**: `SvmHogInput.fromLuma` menggunakan *box-averaged downsampling* bila `sample > 1`, lalu `SvmHogClassifier` meneruskan `imageAspectRatio = image.width / image.height` ke `SvmHogModel` agar jarak geometris pada kamera portrait tetap proporsional.
+5. **Penanganan Tangan Kosong**: Saat `hands.isEmpty`, fallback `classifyLuma` untuk model hybrid dilewati sepenuhnya dan `_stableSign.add(null, hasForeground: false)` langsung mereset status deteksi.
 
-Ekstraksi fitur dikerjakan oleh kode Dart pada [`SvmHogModel`](../lib/services/svm_hog_model.dart). SVM menerima vektor angka hasil ekstraksi, bukan gambar mentah.
+---
 
-| Fitur | Dimensi | Perhitungan dan tujuannya |
-| --- | ---: | --- |
-| HOG | 1.764 | `hog`: gambar 64x64, transformasi akar intensitas, 9 bin orientasi, sel 8x8, blok 2x2, dan L2-Hys. Merangkum arah serta kekuatan tepi tangan. |
-| Uniform LBP | 40 | `lbpGrid2x2`: bandingkan piksel dengan delapan tetangganya. Bentuk histogram 10 bin pada masing-masing dari empat wilayah gambar. Merangkum tekstur lokal. |
-| Hu Moments | 7 | `huMoments`: hitung tujuh momen bentuk dari mask biner, lalu transformasi log bertanda. |
-| Geometri kontur | 4 | `contourGeometry`: aspect ratio, solidity, extent, dan circularity. Area serta perimeter dipakai dalam perhitungan, bukan disimpan sebagai dua fitur terpisah. |
-| Geometri landmark | 52 | `extractLandmarkFeatures`: 42 koordinat X/Y dari 21 titik ditambah 10 jarak antartitik. Koordinat Z dan sudut tidak masuk vektor ini. |
-| Total | 1.867 | `extractHybridFeatures` menggabungkan seluruh fitur dalam urutan di atas. |
+## 4. Preprocessing Crop 64×64 & Ekstraksi Fitur (1.935 Dimensi V2)
 
-HOG dan LBP menerima piksel grayscale. Hu Moments dan geometri kontur menerima mask hasil `_foregroundMask64`, yang mengukur perbedaan terhadap median piksel tepi lalu menerapkan ambang Otsu dengan batas minimum 10. Mask ini tidak menggantikan input HOG/LBP.
+### 4.1 Cropping ROI & Masking Envelope ([`SvmHogInput`](../lib/services/svm_hog_input.dart))
 
-Landmark dinyatakan relatif terhadap pergelangan tangan, lalu dibagi jarak terjauh dari pergelangan ke landmark lain. Sepuluh jarak dihitung dari titik yang sudah dinormalisasi. Pada jalur berkas, selisih X juga dikalikan rasio lebar/tinggi gambar agar sumbu X dan Y memakai satuan yang sebanding.
+1. Bounding box dihitung dari `min/max` 21 titik `(x, y)` landmark tangan pada buffer grayscale.
+2. Dibuat **2 crop persegi** (`tightFraming: true`) pada skala **`1.06`** (*tight*) dan **`1.14`** (*wide*) terhadap sisi kotak terbesar (minimal 2 piksel). Piksel di luar batas gambar diisi nilai **median grayscale** dari histogram 256-bin agar identik dengan `np.median(gray)` di notebook training.
+3. Crop diubah langsung menjadi **64×64** menggunakan `Interpolation.average` (jika `size >= 64`) atau `Interpolation.linear` (jika `size < 64`), menghindari bottleneck downsampling 28×28 yang dulu mengaburkan detail jari pada **M, N, S, T, X, D**.
+4. `maskHandEnvelope64` membentangkan kapsul di sepanjang tulang telapak (`radius 10.5`) dan ruas jari (`radius 8.5`), lalu mengisi area latar di luar envelope tangan dengan rata-rata intensitas latar untuk menekan noise baju/ruangan.
 
-## 3. Pemodelan dan inferensi
+### 4.2 Vektor Fitur Hybrid GLCM V2 (`SvmHogModel`)
 
-Aset aktif adalah [`svm_hog.bin.gz`](../assets/models/svm_hog.bin.gz), berukuran 34.932.485 byte atau sekitar 34,93 MB. Header biner menyimpan format `SHG1`, 1.867 fitur, 24 kelas, 5.501 support vectors, dan gamma numerik `0.0003824091775167988`.
+Sebelum fitur citra dihitung, `stretchUploadContrast` menerapkan normalisasi kontras persentil **5%–95%** (dilewati bila rentang intensitas `< 32` atau sudah `0..255`).
 
-[`SvmHogClassifier`](../lib/services/svm_hog_classifier.dart) memuat aset, mengirim data model melalui `TransferableTypedData`, dan menjalankan inferensi pada worker `Isolate.spawn`. Permintaan berkas memakai path dan koordinat landmark. Pemindahan model ke worker mengurangi pekerjaan inferensi pada isolate UI, tetapi bukan jaminan angka FPS tertentu.
+| Urutan Blok | Dimensi | Fungsi Dart | Deskripsi |
+| --- | ---: | --- | --- |
+| **1. HOG** | 1.764 | `hog` | 64×64 akar intensitas, sel 8×8, blok 2×2, 9 bin orientasi, normalisasi `L2-Hys`. |
+| **2. Uniform LBP** | 40 | `lbpGrid2x2` | 8-tetangga pola seragam (10 bin) di 4 kuadran (2×2) citra. |
+| **3. GLCM** | 24 | `glcmFeatures` | Matriks co-occurrence simetris ternormalisasi (16 level, `d=2`, 4 arah) menghasilkan *Contrast, Dissimilarity, Homogeneity, ASM, Energy, Correlation*. |
+| **4. Hu Moments** | 7 | `huMoments` | 7 momen bentuk log bertanda dari mask foreground Otsu (`_foregroundMask64`). |
+| **5. Geometri Kontur** | 4 | `contourGeometry` | *Aspect ratio, solidity, extent, circularity*. |
+| **6. Rich Landmarks V2** | 96 | `extractRichLandmarkV2Features` | **52** fitur dasar (42 koordinat ternormalisasi `(x,y)` + 10 jarak) + **28** fitur V1 (kelurusan jari, sudut PIP, jarak ke titik 9, jarak ibu jari ke knuckle `[5,6,9,10,13,17]`, basis telapak, proyeksi aksial) + **16** fitur V2 (5 sudut tekukan **DIP**, 5 sudut **hook total** `MCP->PIP` vs `PIP->TIP`, 6 rasio jangkauan jari & selisih telunjuk–tengah terhadap panjang telapak `dist(0,9)`). |
+| **Total V2** | **1.935** | `extractHybridGlcmV2Features` | Format aktif terbaru yang dibaca otomatis dari header `SHG1`. |
 
-Di dalam `predict`, setiap fitur disesuaikan menggunakan `(fitur - mean) / scale` dari aset. Selanjutnya kernel RBF menghitung kemiripan terhadap support vectors. Untuk 24 kelas, model membandingkan 276 pasangan kelas. Voting dan margin pasangan menghasilkan label serta skor kelas. Skor ini bukan probabilitas atau persentase akurasi.
+`SvmHogModel` juga tetap mempertahankan dukungan backward-compatible untuk lebar vektor **1.919** (V1), **1.867**, **1.815**, **1.764**, dan **52**.
 
-### Konfigurasi notebook training yang tersimpan
+---
 
-[`TRAINING_SVM_HYBRID_1867_COLAB.ipynb`](../training/TRAINING_SVM_HYBRID_1867_COLAB.ipynb) mengunduh ASL Alphabet, memilih maksimal 250 foto per kelas sebelum penyaringan deteksi tangan, dan memakai `SEED=42`. Konfigurasi default menambahkan horizontal mirror. Fitur dibagi dengan `train_test_split` berstratifikasi, 80% untuk training dan 20% untuk validation.
+## 5. Worker Isolate, Voting, & Stabilisasi
 
-Notebook melatih dua kandidat RBF SVM, `C=10` dan `C=50`, dengan `gamma='scale'`. Kandidat dipilih berdasarkan macro-F1 validation. Setelah itu model final dilatih pada seluruh fitur yang terkumpul. Setelah StandardScaler, 52 fitur landmark diberi bobot 4 kali. Saat ekspor, pembobotan tersebut dimasukkan ke nilai `scale` dalam aset.
+1. **Worker Isolate Permanen**: [`SvmHogClassifier`](../lib/services/svm_hog_classifier.dart) mem-parsing aset `svm_hog.bin.gz` (`SHG1`) sekali di `Isolate.spawn`, memantau `onExit`/`onError` untuk membersihkan state worker jika crash, memakai `killOnTimeout: false` pada timeout prediksi (30 detik foto / 4 detik live), dan mencatat error beserta stack trace.
+2. **Mirror-Aware Scoring**: `predictCropsWithLandmarks(..., mirrorAware: true)` mengevaluasi 4 variasi (**tight**, **wide**, **tight horizontal flip**, **wide horizontal flip**) beserta landmark cermin `flipLandmarksX`, lalu mengambil rata-rata skor 24 kelas sehingga konsisten untuk **tangan kanan maupun tangan kiri** di kamera depan dan belakang.
+3. **Aturan Penerimaan Keputusan**:
+   - **Video Live**: `pairAgreed` (pasangan crop atau orientasi cermin sepakat) **dan** selisih skor pemenang terhadap peringkat ke-2 $\ge$ **`0,25`** (`minimumLiveScoreGap`). Hasil lolos masuk ke [`StableSign`](../lib/services/stable_sign.dart) yang memancarkan huruf setelah **3 dari 4** hasil analisis terakhir sepakat (dan mereset setelah 2 frame berturut-turut tanpa tangan).
+   - **Upload Galeri (`refineUpload: true`)**: Memerlukan kesepakatan pasangan dan selisih skor $\ge$ **`0,50`** (`minimumUploadScoreGap`). Jika gagal pada percobaan pertama, sistem otomatis mencoba ulang dengan `stretchUploadContrast` tambahan pada kedua crop; bila masih ragu, pengguna bisa menekan tombol **Ganti foto** untuk satu foto terkait.
+   - **Foto Kamera**: Menggunakan `mirrorAware: true` pada `classifyFile` dan menerima hasil jika pasangan sepakat serta memenuhi gap skor.
 
-Notebook yang tercatat di repo tidak menyimpan output training. Nilai C pemenang, nilai validation, dan hubungan pasti ekspor notebook dengan aset aktif belum dibuktikan oleh laporan atau manifest yang mengikat keduanya. Format SHG1 juga tidak menyimpan nilai C. Karena itu dokumen ini tidak menetapkan C aktif sebagai 100 atau mengklaim skor training tertentu.
+---
 
-Augmentasi mirror dilakukan sebelum pembagian data. Foto asli dan variannya tidak dikelompokkan saat split, sehingga konfigurasi tersebut belum menjamin pemisahan berdasarkan foto asal. Notebook ini juga tidak menyediakan test akhir yang terpisah dari validation. Hasil uji foto di aplikasi dicatat terpisah pada laporan pengujian.
+## 6. Notebook Training & Tuning Colab
 
-## 4. Keputusan hasil dan stabilisasi
+[`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](../training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) disinkronkan 1:1 dengan implementasi Dart di atas:
 
-| Mode | Syarat keputusan |
-| --- | --- |
-| Foto kamera | Label kedua crop harus sama. Jalur ini tidak memakai percobaan kontras tambahan khusus Upload. |
-| Upload | Jika kedua label sama, rata-rata skor dua crop harus memberi selisih minimal 0,5 antara label tersebut dan pesaing terkuat. Jika label awal berbeda, aplikasi mencoba contrast stretching pada kedua crop lalu memeriksa kesepakatan dan margin kembali. |
-| Video | Prediksi yang diterima dari backend masuk ke `StableSign`. Minimal tiga dari empat hasil analisis terakhir harus memberi label sama agar label dipancarkan. |
+1. **Split Bebas *Data Leakage***: `train_test_split(..., test_size=0.2, stratify=labels_raw, random_state=42)` dilakukan pada `raw_records` **sebelum** augmentasi cermin dan augmentasi kamera. `StandardScaler` di-fit hanya pada `X_tr`.
+2. **Augmentasi Kamera & Sudut Tangan**: Selain mirror kiri/kanan (`INCLUDE_MIRROR_AUGMENTATION = True`), setiap gambar latih mendapat 2 variasi augmentasi kamera (`±12°` dan `±24°` rotasi pergelangan + skala kecerahan/kontras + `GaussianBlur` 3×3 + jitter landmark).
+3. **Pembobotan Fitur (`block_weights_1935`)**:
+   - `HOG [0:1764]`: `0.25` | `LBP [1764:1804]`: `0.80` | `GLCM [1804:1828]`: `2.20` | `Hu+Kontur [1828:1839]`: `0.70`
+   - **42 koordinat mentah `(nx, ny)` `[1839:1881]`**: **`1.60`** (dibatasi agar miring tangan tidak menimpa bentuk jari, mencegah `X` tertarik ke `H`)
+   - **54 fitur geometris invarian rotasi & cermin `[1881:1935]`**: **`5.50`**
+4. **Ekspor `SHG1`**: Bobot fitur disisipkan langsung ke `eff_scale = scaler.scale_ / feature_weights` sebelum ditulis ke gzip biner `svm_hog.bin.gz` (`width=1935`), sehingga inferensi Dart cukup menjalankan `(fitur - mean) / eff_scale`.
 
-`stretchUploadContrast` memakai persentil intensitas 5% dan 95%. Rentang dipetakan ke 0 sampai 255, sementara nilai di luar rentang dipotong. Penyesuaian dilewati bila rentang intensitas kurang dari 32 atau sudah mencakup 0 sampai 255.
+---
 
-Margin 0,5 poin skor SVM berbeda dari confidence 50%. [`SignPrediction`](../lib/models/sign_prediction.dart) mempunyai batas umum confidence 0,50 ketika `agreement` tidak tersedia. Adapter Hybrid memberikan `confidence=null` dan keputusan `agreement` dari backend, sehingga keputusan Hybrid mengikuti aturan crop dan margin tadi.
+## 7. Backend Autocorrect, Riwayat Lokal, & Tampilan UI
 
-[`StableSign`](../lib/services/stable_sign.dart) tidak mengeluarkan label yang sama berulang kali selama pose ditahan. Dua hasil berturut-turut dengan `hasForeground=false` dan label kosong akan mereset status. Yang dihitung adalah hasil analisis, bukan seluruh frame mentah kamera.
-
-Pada Upload, pengguna dapat mengganti satu foto yang ragu atau gagal diproses melalui tombol Ganti foto. Aplikasi mempertahankan hasil foto lain serta posisi foto yang diganti dalam batch.
-
-## 5. Saran kata dan spasi setelah latihan bebas
-
-Setelah pengguna mengakhiri Latihan Bebas, [`LlmAutocorrectService`](../lib/services/llm_autocorrect_service.dart) mengirim 2 sampai 120 huruf ke backend melalui HTTPS. Aplikasi memperoleh token instalasi secara otomatis saat pertama kali membutuhkan koreksi.
-
-Backend memeriksa token dan mencatat kuota sebelum meminta saran ke GPT-6.2 Sol. API key gateway berada di VPS. Prompt dari `main` meminta pemisahan kata dan koreksi sesuai Confusion Map. Aplikasi menampilkan saran jika statusnya `corrected` dan daftar saran terisi. [Konfigurasi dan batas kuota backend](../backend/autocorrect/README.md).
-
-[`SessionCompleteSheet`](../lib/widgets/session_complete_sheet.dart) menampilkan saran sebagai pilihan. Pengguna mengetuk saran untuk mengubah pilihan teks pada sheet. Rangkaian asli sudah disimpan sebelum sheet ditampilkan, dan pemilihan saran tidak menulis ulang riwayat.
-
-## 6. Riwayat lokal dan hasil pengujian
-
-[`DatabaseHelper`](../lib/services/database_helper.dart) menyimpan tabel `history` pada SQLite versi skema 4. Video latihan bebas menyimpan rangkaian asli yang tidak kosong saat sesi diakhiri. Foto kamera dan Upload menyimpan prediksi yang diterima. Hasil ragu tidak disimpan sebagai keberhasilan Upload.
-
-| Field | Nilai yang dipakai alur aplikasi |
-| --- | --- |
-| `gesture` | Huruf atau rangkaian huruf asli hasil deteksi. |
-| `confidence` | `null` pada adapter Hybrid saat ini. |
-| `accuracy` | Teks persentase bila confidence tersedia. Jika kosong, memakai karakter placeholder yang ditentukan `HistoryItem`. Field ini bukan akurasi test dataset atau status konsensus. |
-| `date`, `time` | Waktu lokal pembuatan hasil. |
-| `source` | `video`, `photo`, atau `upload`. |
-| `model_id` | `svm_hog`, dari pilihan `SignModel.svmHog`. Konstanta backend `svm_multimodal_contour_v3` tidak dikirim sebagai ID riwayat oleh alur ini. |
-| `image_path`, `video_path` | Lokasi media lokal yang tersimpan. |
-
-[Hasil uji ulang 97 foto di Vivo](HASIL_UJI_VIVO_20261130.md) memuat hasil per foto, perbandingan dengan uji sebelumnya, dan batas interpretasinya.
+- **Live Stream & Ringkasan Sesi**: Pada Latihan Bebas, [`LiveResultCard`](../lib/widgets/camera_overlay_widgets.dart) menampilkan seluruh huruf berurutan dengan scroll horizontal otomatis. Setelah sesi berakhir, [`SessionCompleteSheet`](../lib/widgets/session_complete_sheet.dart) merangkum semua huruf yang terdeteksi (tanpa batas 5 huruf), progres alfabet, XP, dan lencana.
+- **Autocorrect HTTPS**: [`LlmAutocorrectService`](../lib/services/llm_autocorrect_service.dart) mendaftarkan token instalasi ke `/v1/installations` lalu mengirim `2..120` huruf ke `/v1/autocorrect`. Saran kata/spasi hanya memperbarui teks pilihan di sheet dan **tidak mengubah** rangkaian asli di SQLite.
+- **Database SQLite (`DatabaseHelper` v4)**: Menyimpan tabel `history` (`gesture`, `confidence`, `date`, `time`, `source`, `model_id`, `image_path`, `video_path`).
+- **Tema Aplikasi**: Mendukung penuh **Light Mode** dan **Dark Mode** melalui `SharedPreferences` dengan kontras warna komponen yang disesuaikan di seluruh halaman termasuk modal Kamus.
