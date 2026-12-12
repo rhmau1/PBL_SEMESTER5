@@ -53,9 +53,9 @@ class StillImageHandLandmarker(context: Context, messenger: BinaryMessenger) :
                                     .build()
                             )
                             .setRunningMode(RunningMode.IMAGE)
-                            .setNumHands(2)
-                            .setMinHandDetectionConfidence(0.35f)
-                            .setMinHandPresenceConfidence(0.35f)
+                            .setNumHands(1)
+                            .setMinHandDetectionConfidence(0.25f)
+                            .setMinHandPresenceConfidence(0.25f)
                             .build()
                     ).also { landmarker = it }
                     val image = BitmapImageBuilder(bitmap).build()
@@ -72,7 +72,7 @@ class StillImageHandLandmarker(context: Context, messenger: BinaryMessenger) :
                 } finally {
                     if (!bitmap.isRecycled) bitmap.recycle()
                 }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 main.post {
                     if (!closed) result.error("hand_detection", error.message, null)
                 }
