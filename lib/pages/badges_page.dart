@@ -254,6 +254,7 @@ class _BadgeListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     // If it's unlocked and new (e.g. Excellent in the screenshot), give it soft lavender background
     final highlight = isUnlocked && isNew;
 
@@ -319,8 +320,10 @@ class _BadgeListCard extends StatelessWidget {
                       progressText,
                       style: TextStyle(
                         color: isUnlocked
-                            ? const Color(0xFF00A879)
-                            : const Color(0xFF94A3B8),
+                            ? (isDarkMode
+                                ? const Color(0xFF6FE3B9)
+                                : const Color(0xFF00A879))
+                            : colors.onSurfaceVariant,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -354,23 +357,28 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     if (!isUnlocked) {
+      final mutedFg =
+          isDarkMode ? colors.onSurfaceVariant : const Color(0xFF7585A2);
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F4F9),
+          color: isDarkMode
+              ? colors.surfaceContainerHighest
+              : const Color(0xFFF1F4F9),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.lock_outline_rounded,
-                size: 13, color: Color(0xFF7585A2)),
-            SizedBox(width: 4),
+            Icon(Icons.lock_outline_rounded, size: 13, color: mutedFg),
+            const SizedBox(width: 4),
             Text(
               'Terkunci',
               style: TextStyle(
-                color: Color(0xFF7585A2),
+                color: mutedFg,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -381,22 +389,24 @@ class _StatusPill extends StatelessWidget {
     }
 
     if (isNew) {
+      final purpleFg =
+          isDarkMode ? const Color(0xFFD6B4FF) : const Color(0xFF7D3EC0);
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFEFE6FA),
+          color:
+              isDarkMode ? const Color(0xFF2D1E47) : const Color(0xFFEFE6FA),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_rounded,
-                size: 13, color: Color(0xFF7D3EC0)),
-            SizedBox(width: 4),
+            Icon(Icons.check_rounded, size: 13, color: purpleFg),
+            const SizedBox(width: 4),
             Text(
               'Diraih · Baru',
               style: TextStyle(
-                color: Color(0xFF7D3EC0),
+                color: purpleFg,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
@@ -406,22 +416,23 @@ class _StatusPill extends StatelessWidget {
       );
     }
 
+    final greenFg =
+        isDarkMode ? const Color(0xFF6FE3B9) : const Color(0xFF00A879);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F8EE),
+        color: isDarkMode ? const Color(0xFF103528) : const Color(0xFFE8F8EE),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.check_rounded,
-              size: 13, color: Color(0xFF00A879)),
-          SizedBox(width: 4),
+          Icon(Icons.check_rounded, size: 13, color: greenFg),
+          const SizedBox(width: 4),
           Text(
             'Diraih',
             style: TextStyle(
-              color: Color(0xFF00A879),
+              color: greenFg,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),

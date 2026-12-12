@@ -81,8 +81,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         ],
       ),
       body: historyAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: Color(0xFF2864F0)),
+        loading: () => Center(
+          child: CircularProgressIndicator(color: colors.primary),
         ),
         error: (error, _) => Center(
           child: Padding(
@@ -125,10 +125,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.history_rounded,
                         size: 54,
-                        color: Color(0xFF8A9AB5),
+                        color: colors.onSurfaceVariant,
                       ),
                       const SizedBox(height: 14),
                       Text(
@@ -707,6 +707,7 @@ class _HistoryItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final blue = colors.primary;
     final ink = colors.onSurface;
     final muted = colors.onSurfaceVariant;
@@ -722,8 +723,11 @@ class _HistoryItemTile extends StatelessWidget {
       background: Container(
         padding: const EdgeInsets.only(right: 20),
         alignment: Alignment.centerRight,
-        color: Colors.red.shade50,
-        child: const Icon(Icons.delete, color: Colors.red),
+        color: isDarkMode ? const Color(0xFF3D161A) : Colors.red.shade50,
+        child: Icon(
+          Icons.delete,
+          color: isDarkMode ? colors.error : Colors.red,
+        ),
       ),
       confirmDismiss: (_) async {
         onDelete();
@@ -748,14 +752,22 @@ class _HistoryItemTile extends StatelessWidget {
                     child: item.imagePath == null
                         ? Container(
                             color: colors.primaryContainer,
-                            child: Icon(icon, color: blue, size: 27),
+                            child: Icon(
+                              icon,
+                              color: colors.onPrimaryContainer,
+                              size: 27,
+                            ),
                           )
                         : Image.file(
                             File(item.imagePath!),
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
                               color: colors.primaryContainer,
-                              child: Icon(icon, color: blue, size: 27),
+                              child: Icon(
+                                icon,
+                                color: colors.onPrimaryContainer,
+                                size: 27,
+                              ),
                             ),
                           ),
                   ),
@@ -820,8 +832,12 @@ class _HistoryItemTile extends StatelessWidget {
                           color:
                               item.confidence != null &&
                                   item.confidence! >= 0.75
-                              ? const Color(0xFFE3F8EF)
-                              : const Color(0xFFEAF0FF),
+                              ? (isDarkMode
+                                  ? const Color(0xFF103528)
+                                  : const Color(0xFFE3F8EF))
+                              : (isDarkMode
+                                  ? colors.primaryContainer
+                                  : const Color(0xFFEAF0FF)),
                           borderRadius: BorderRadius.circular(30),
                         ),
                         child: Text(
@@ -830,8 +846,12 @@ class _HistoryItemTile extends StatelessWidget {
                             color:
                                 item.confidence != null &&
                                     item.confidence! >= 0.75
-                                ? const Color(0xFF00A879)
-                                : blue,
+                                ? (isDarkMode
+                                    ? const Color(0xFF6FE3B9)
+                                    : const Color(0xFF00A879))
+                                : (isDarkMode
+                                    ? colors.onPrimaryContainer
+                                    : blue),
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
@@ -852,7 +872,7 @@ class _HistoryItemTile extends StatelessWidget {
                           Icons.delete_outline_rounded,
                           size: 18,
                         ),
-                        color: const Color(0xFF9AA8BD),
+                        color: muted,
                         onPressed: onDelete,
                       ),
                     ),
