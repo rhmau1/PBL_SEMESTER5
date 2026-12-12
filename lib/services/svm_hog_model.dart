@@ -186,7 +186,7 @@ class SvmHogModel {
               )
             : null,
       );
-      if (firstPass.accepted) return firstPass;
+      if (firstPass.accepted || usesNative64Crop) return firstPass;
 
       final adjustedTight = stretchUploadContrast(crops.first);
       final adjustedWide = stretchUploadContrast(crops.last);

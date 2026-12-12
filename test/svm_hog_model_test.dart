@@ -452,6 +452,23 @@ void main() {
       );
       expect(bundledAdaptive.label, bundledFull.label);
       expect(bundledAdaptive.accepted, bundledFull.accepted);
+
+      // refineUpload on native64 low-contrast crops keeps firstPass consistently
+      // without triggering redundant contrast retry passes.
+      final lowContrast = Uint8List.fromList(
+        List.generate(64 * 64, (i) => 80 + (i % 60)),
+      );
+      final lowContrastAlt = Uint8List.fromList(
+        List.generate(64 * 64, (i) => 95 + ((i * 3) % 50)),
+      );
+      final lowUpload = bundled.predictCropsWithLandmarks(
+        [lowContrast, lowContrastAlt],
+        xHook,
+        imageAspectRatio: 0.75,
+        refineUpload: true,
+        mirrorAware: true,
+      );
+      expect(lowUpload.scores.every((s) => s.isFinite), isTrue);
     },
   );
 }
