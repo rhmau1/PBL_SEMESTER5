@@ -12,7 +12,12 @@ class SvmHogModel {
     final width = header.getUint32(4, Endian.little);
     final count = header.getUint32(8, Endian.little);
     final classes = header.getUint32(12, Endian.little);
-    if ((width != hogFeatureCount && width != multimodalFeatureCount && width != landmarkFeatureCount && width != hybridFeatureCount) ||
+    if ((width != hogFeatureCount &&
+            width != multimodalFeatureCount &&
+            width != landmarkFeatureCount &&
+            width != hybridFeatureCount &&
+            width != hybridGlcmFeatureCount &&
+            width != hybridGlcmV2FeatureCount) ||
         count < classes ||
         classes != 24) {
       throw const FormatException('Dimensi aset SVM tidak sesuai.');
@@ -67,52 +72,210 @@ class SvmHogModel {
     _scale = nextFloats(width);
     _intercepts = nextFloats(pairs);
     _coefficients = nextFloats((classes - 1) * count);
-    _vectors = nextFloats(width * count);
+    final rawVectors = nextFloats(width * count);
+    _stride4 = (width + 3) ~/ 4;
+    final paddedRow = _stride4 * 4;
+    final paddedVectors = Float32List(paddedRow * count);
+    for (var i = 0; i < count; i++) {
+      paddedVectors.setRange(
+        i * paddedRow,
+        i * paddedRow + width,
+        rawVectors,
+        i * width,
+      );
+    }
+    _vectors4 = paddedVectors.buffer.asFloat32x4List();
+    _inputFlat = Float32List(paddedRow);
+    _input4 = _inputFlat.buffer.asFloat32x4List();
+    _kernels = Float64List(count);
   }
 
   static const landmarkFeatureCount = 52;
+  static const richLandmarkFeatureCount = 80;
+  static const richLandmarkV2FeatureCount = 96;
   static const hogFeatureCount = 1764;
+  static const glcmFeatureCount = 24;
   // 1764 (HOG) + 40 (LBP 2x2 uniform) + 7 (Hu Moments) + 4 (Contour Geometry)
   static const multimodalFeatureCount = 1815;
   // 1815 (HOG + LBP + Hu + Contour) + 52 (MediaPipe Landmarks)
   static const hybridFeatureCount = 1867;
+  // 1764 (HOG) + 40 (LBP) + 24 (GLCM 4-dir) + 7 (Hu) + 4 (Contour) + 80 (Rich Landmarks)
+  static const hybridGlcmFeatureCount = 1919;
+  // 1764 (HOG) + 40 (LBP) + 24 (GLCM 4-dir) + 7 (Hu) + 4 (Contour) + 96 (Rich Landmarks V2)
+  static const hybridGlcmV2FeatureCount = 1935;
   static const minimumUploadScoreGap = 0.5;
+  static const minimumLiveScoreGap = 0.25;
 
-  late final int _featureCount;
+  late final int _featureCount, _stride4;
   late final double _gamma;
   late final List<String> _labels;
   late final List<int> _starts;
-  late final Float32List _mean, _scale, _intercepts, _coefficients, _vectors;
+  late final Float32List _mean, _scale, _intercepts, _coefficients, _inputFlat;
+  late final Float32x4List _vectors4, _input4;
+  late final Float64List _kernels;
 
   int get featureCount => _featureCount;
+  bool get usesHybridFeatures =>
+      _featureCount == hybridFeatureCount ||
+      _featureCount == hybridGlcmFeatureCount ||
+      _featureCount == hybridGlcmV2FeatureCount;
+  bool get usesNative64Crop =>
+      _featureCount == hybridGlcmFeatureCount ||
+      _featureCount == hybridGlcmV2FeatureCount;
 
-
+  Float32List _extractActiveHybridFeatures(
+    Uint8List pixels,
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) {
+    if (_featureCount == hybridGlcmV2FeatureCount) {
+      return extractHybridGlcmV2Features(
+        pixels,
+        landmarks,
+        imageAspectRatio: imageAspectRatio,
+      );
+    }
+    if (_featureCount == hybridGlcmFeatureCount) {
+      return extractHybridGlcmFeatures(
+        pixels,
+        landmarks,
+        imageAspectRatio: imageAspectRatio,
+      );
+    }
+    return extractHybridFeatures(
+      pixels,
+      landmarks,
+      imageAspectRatio: imageAspectRatio,
+    );
+  }
 
   ({String label, List<double> scores, bool accepted}) predictCropsWithLandmarks(
     List<Uint8List> crops,
     List<({double x, double y})> landmarks, {
     double imageAspectRatio = 1.0,
     bool refineUpload = false,
+    bool mirrorAware = false,
+    bool adaptiveMirror = false,
   }) {
-    ({String label, List<double> scores}) predictCrop(Uint8List pixels) => predict(
-      extractHybridFeatures(
+    ({String label, List<double> scores}) predictCrop(
+      Uint8List pixels,
+      List<({double x, double y})> pts,
+    ) => predict(
+      _extractActiveHybridFeatures(
         pixels,
-        landmarks,
+        pts,
         imageAspectRatio: imageAspectRatio,
       ),
     );
-    final tight = predictCrop(crops.first);
-    final wide = predictCrop(crops.last);
+    final tight = predictCrop(crops.first, landmarks);
+    final wide = predictCrop(crops.last, landmarks);
     if (refineUpload) {
-      if (tight.label == wide.label) return _uploadDecision(tight, wide);
+      final firstPass = _uploadDecision(
+        tight,
+        wide,
+        mirrorTight: mirrorAware
+            ? predictCrop(
+                flipHorizontal64(crops.first),
+                flipLandmarksX(landmarks),
+              )
+            : null,
+        mirrorWide: mirrorAware
+            ? predictCrop(
+                flipHorizontal64(crops.last),
+                flipLandmarksX(landmarks),
+              )
+            : null,
+      );
+      if (firstPass.accepted) return firstPass;
 
       final adjustedTight = stretchUploadContrast(crops.first);
       final adjustedWide = stretchUploadContrast(crops.last);
+      final retryTight = identical(adjustedTight, crops.first)
+          ? tight
+          : predictCrop(adjustedTight, landmarks);
+      final retryWide = identical(adjustedWide, crops.last)
+          ? wide
+          : predictCrop(adjustedWide, landmarks);
       final retried = _uploadDecision(
-        identical(adjustedTight, crops.first) ? tight : predictCrop(adjustedTight),
-        identical(adjustedWide, crops.last) ? wide : predictCrop(adjustedWide),
+        retryTight,
+        retryWide,
+        mirrorTight: mirrorAware
+            ? predictCrop(
+                flipHorizontal64(adjustedTight),
+                flipLandmarksX(landmarks),
+              )
+            : null,
+        mirrorWide: mirrorAware
+            ? predictCrop(
+                flipHorizontal64(adjustedWide),
+                flipLandmarksX(landmarks),
+              )
+            : null,
       );
       if (retried.accepted) return retried;
+      return firstPass;
+    }
+    if (mirrorAware) {
+      if (adaptiveMirror && tight.label == wide.label) {
+        final pairScores = List<double>.generate(
+          _labels.length,
+          (i) => (tight.scores[i] + wide.scores[i]) * 0.5,
+        );
+        var pairWinner = 0;
+        for (var i = 1; i < pairScores.length; i++) {
+          if (pairScores[i] > pairScores[pairWinner]) pairWinner = i;
+        }
+        var pairRunnerUp = double.negativeInfinity;
+        for (var i = 0; i < pairScores.length; i++) {
+          if (i != pairWinner) {
+            pairRunnerUp = math.max(pairRunnerUp, pairScores[i]);
+          }
+        }
+        if (pairScores[pairWinner] - pairRunnerUp >= minimumLiveScoreGap) {
+          return (
+            label: _labels[pairWinner],
+            scores: pairScores,
+            accepted: true,
+          );
+        }
+      }
+      final flippedLandmarks = flipLandmarksX(landmarks);
+      final tightFlip = predictCrop(
+        flipHorizontal64(crops.first),
+        flippedLandmarks,
+      );
+      final wideFlip = predictCrop(
+        flipHorizontal64(crops.last),
+        flippedLandmarks,
+      );
+      final scores = List<double>.generate(
+        _labels.length,
+        (i) =>
+            (tight.scores[i] +
+                wide.scores[i] +
+                tightFlip.scores[i] +
+                wideFlip.scores[i]) /
+            4.0,
+      );
+      var winner = 0;
+      for (var i = 1; i < scores.length; i++) {
+        if (scores[i] > scores[winner]) winner = i;
+      }
+      var runnerUp = double.negativeInfinity;
+      for (var i = 0; i < scores.length; i++) {
+        if (i != winner) runnerUp = math.max(runnerUp, scores[i]);
+      }
+      final winnerLabel = _labels[winner];
+      final pairAgreed =
+          (tight.label == winnerLabel && wide.label == winnerLabel) ||
+          (tightFlip.label == winnerLabel && wideFlip.label == winnerLabel) ||
+          (tight.label == winnerLabel && tightFlip.label == winnerLabel);
+      return (
+        label: winnerLabel,
+        scores: scores,
+        accepted:
+            pairAgreed && scores[winner] - runnerUp >= minimumLiveScoreGap,
+      );
     }
     return (
       label: tight.label,
@@ -123,8 +286,40 @@ class SvmHogModel {
 
   ({String label, List<double> scores, bool accepted}) _uploadDecision(
     ({String label, List<double> scores}) tight,
-    ({String label, List<double> scores}) wide,
-  ) {
+    ({String label, List<double> scores}) wide, {
+    ({String label, List<double> scores})? mirrorTight,
+    ({String label, List<double> scores})? mirrorWide,
+  }) {
+    if (mirrorTight != null && mirrorWide != null) {
+      final scores = List<double>.generate(
+        _labels.length,
+        (i) =>
+            (tight.scores[i] +
+                wide.scores[i] +
+                mirrorTight.scores[i] +
+                mirrorWide.scores[i]) /
+            4.0,
+      );
+      var winner = 0;
+      for (var i = 1; i < scores.length; i++) {
+        if (scores[i] > scores[winner]) winner = i;
+      }
+      var runnerUp = double.negativeInfinity;
+      for (var i = 0; i < scores.length; i++) {
+        if (i != winner) runnerUp = math.max(runnerUp, scores[i]);
+      }
+      final winnerLabel = _labels[winner];
+      final agreed =
+          (tight.label == winnerLabel && wide.label == winnerLabel) ||
+          (mirrorTight.label == winnerLabel &&
+              mirrorWide.label == winnerLabel) ||
+          (tight.label == winnerLabel && mirrorTight.label == winnerLabel);
+      return (
+        label: winnerLabel,
+        scores: scores,
+        accepted: agreed && scores[winner] - runnerUp >= minimumUploadScoreGap,
+      );
+    }
     final scores = List<double>.generate(
       _labels.length,
       (i) => (tight.scores[i] + wide.scores[i]) / 2,
@@ -142,6 +337,28 @@ class SvmHogModel {
           scores[index] - runnerUp >= minimumUploadScoreGap,
     );
   }
+
+  /// Horizontally mirrors a 64x64 grayscale hand crop for left/right symmetry.
+  static Uint8List flipHorizontal64(Uint8List pixels) {
+    const size = 64;
+    if (pixels.length != size * size) {
+      throw ArgumentError('Gambar 64x64 diperlukan.');
+    }
+    final out = Uint8List(size * size);
+    for (var y = 0; y < size; y++) {
+      final rowOffset = y * size;
+      for (var x = 0; x < size; x++) {
+        out[rowOffset + x] = pixels[rowOffset + (size - 1 - x)];
+      }
+    }
+    return out;
+  }
+
+  /// Mirrors normalized landmark x coordinates horizontally across [0.0, 1.0].
+  static List<({double x, double y})> flipLandmarksX(
+    List<({double x, double y})> landmarks,
+  ) =>
+      landmarks.map((p) => (x: 1.0 - p.x, y: p.y)).toList(growable: false);
 
   static Uint8List stretchUploadContrast(Uint8List pixels) {
     final histogram = List<int>.filled(256, 0);
@@ -185,10 +402,315 @@ class SvmHogModel {
     return out;
   }
 
+  /// Upgraded Hybrid + GLCM 1919-dim vector:
+  /// 1764 (HOG) + 40 (LBP) + 24 (GLCM 4-dir) + 7 (Hu) + 4 (Contour) + 80 (Rich Landmarks).
+  static Float32List extractHybridGlcmFeatures(
+    Uint8List pixels,
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) => _buildHybridGlcmFeatures(
+    pixels,
+    landmarks,
+    imageAspectRatio: imageAspectRatio,
+    includeV2: false,
+  );
+
+  /// Upgraded Hybrid + GLCM V2 1935-dim vector:
+  /// 1764 (HOG) + 40 (LBP) + 24 (GLCM 4-dir) + 7 (Hu) + 4 (Contour) + 96 (Rich Landmarks V2).
+  static Float32List extractHybridGlcmV2Features(
+    Uint8List pixels,
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) => _buildHybridGlcmFeatures(
+    pixels,
+    landmarks,
+    imageAspectRatio: imageAspectRatio,
+    includeV2: true,
+  );
+
+  static Float32List _buildHybridGlcmFeatures(
+    Uint8List pixels,
+    List<({double x, double y})> landmarks, {
+    required double imageAspectRatio,
+    required bool includeV2,
+  }) {
+    final normalized = stretchUploadContrast(pixels);
+    final hogVec = hog(normalized);
+    final lbpVec = lbpGrid2x2(normalized);
+    final glcmVec = glcmFeatures(normalized);
+    final mask = _foregroundMask64(normalized);
+    final huVec = huMoments(mask);
+    final geoVec = contourGeometry(mask);
+    final lmVec = _buildRichLandmarkFeatures(
+      landmarks,
+      imageAspectRatio: imageAspectRatio,
+      includeV2: includeV2,
+    );
+
+    final out = Float32List(
+      includeV2 ? hybridGlcmV2FeatureCount : hybridGlcmFeatureCount,
+    );
+    var offset = 0;
+    out.setRange(offset, offset + hogVec.length, hogVec);
+    offset += hogVec.length;
+    out.setRange(offset, offset + lbpVec.length, lbpVec);
+    offset += lbpVec.length;
+    out.setRange(offset, offset + glcmVec.length, glcmVec);
+    offset += glcmVec.length;
+    out.setRange(offset, offset + huVec.length, huVec);
+    offset += huVec.length;
+    out.setRange(offset, offset + geoVec.length, geoVec);
+    offset += geoVec.length;
+    out.setRange(offset, offset + lmVec.length, lmVec);
+    return out;
+  }
+
+  /// 80-dim Rich MediaPipe 21-landmark features:
+  /// 52 base normalized coords/distances + 28 rotation/mirror-invariant
+  /// finger straightness, PIP flexion angles, thumb-knuckle topology, and palm projections.
+  static Float32List extractRichLandmarkFeatures(
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) => _buildRichLandmarkFeatures(
+    landmarks,
+    imageAspectRatio: imageAspectRatio,
+    includeV2: false,
+  );
+
+  /// 96-dim Rich MediaPipe V2 landmark features:
+  /// 80-dim rich landmarks + 16 rotation/mirror-invariant DIP flexion,
+  /// total hook angle, and index-vs-middle reach/separation ratios.
+  static Float32List extractRichLandmarkV2Features(
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) => _buildRichLandmarkFeatures(
+    landmarks,
+    imageAspectRatio: imageAspectRatio,
+    includeV2: true,
+  );
+
+  static Float32List _buildRichLandmarkFeatures(
+    List<({double x, double y})> landmarks, {
+    required double imageAspectRatio,
+    required bool includeV2,
+  }) {
+    final base = extractLandmarkFeatures(
+      landmarks,
+      imageAspectRatio: imageAspectRatio,
+    );
+    final out = Float32List(
+      includeV2 ? richLandmarkV2FeatureCount : richLandmarkFeatureCount,
+    );
+    out.setRange(0, base.length, base);
+
+    final shiftedX = List<double>.generate(21, (i) => base[i * 2]);
+    final shiftedY = List<double>.generate(21, (i) => base[i * 2 + 1]);
+    double dist(int a, int b) {
+      final dx = shiftedX[a] - shiftedX[b];
+      final dy = shiftedY[a] - shiftedY[b];
+      return math.sqrt(dx * dx + dy * dy);
+    }
+
+    double angleCos(double v1x, double v1y, double v2x, double v2y) {
+      final denom =
+          math.sqrt((v1x * v1x + v1y * v1y) * (v2x * v2x + v2y * v2y)) + 1e-6;
+      return ((v1x * v2x + v1y * v2y) / denom).clamp(-1.0, 1.0);
+    }
+
+    var offset = base.length;
+    const chains = [
+      [1, 2, 3, 4],
+      [5, 6, 7, 8],
+      [9, 10, 11, 12],
+      [13, 14, 15, 16],
+      [17, 18, 19, 20],
+    ];
+    // 5 finger straightness ratios (separates D vs X clearly)
+    for (final c in chains) {
+      final path =
+          dist(c[0], c[1]) + dist(c[1], c[2]) + dist(c[2], c[3]) + 1e-6;
+      out[offset++] = dist(c[0], c[3]) / path;
+    }
+    // 5 PIP joint bend cosines (1 = straight, <= 0 = flexed)
+    for (final c in chains) {
+      out[offset++] = angleCos(
+        shiftedX[c[1]] - shiftedX[c[0]],
+        shiftedY[c[1]] - shiftedY[c[0]],
+        shiftedX[c[2]] - shiftedX[c[1]],
+        shiftedY[c[2]] - shiftedY[c[1]],
+      );
+    }
+    // 5 fingertip distances to middle MCP palm center (9)
+    for (final tip in [4, 8, 12, 16, 20]) {
+      out[offset++] = dist(9, tip);
+    }
+    // 6 thumb-tip distances to inner finger knuckles (separates T, N, M, S, A)
+    for (final joint in [5, 6, 9, 10, 13, 17]) {
+      out[offset++] = dist(4, joint);
+    }
+    // 2 rotation- & mirror-invariant palm-basis thumb coordinates
+    final ux = shiftedX[17] - shiftedX[5];
+    final uy = shiftedY[17] - shiftedY[5];
+    final uLen2 = ux * ux + uy * uy + 1e-6;
+    final vx = shiftedX[9] - shiftedX[0];
+    final vy = shiftedY[9] - shiftedY[0];
+    final vLen = math.sqrt(vx * vx + vy * vy) + 1e-6;
+    final tx = shiftedX[4] - shiftedX[5];
+    final ty = shiftedY[4] - shiftedY[5];
+    out[offset++] = (tx * ux + ty * uy) / uLen2;
+    out[offset++] = (tx * vx + ty * vy) / (vLen * vLen);
+    // 5 axial fingertip heights along palm vector (0 -> 9)
+    final vUnitX = vx / vLen;
+    final vUnitY = vy / vLen;
+    for (final tip in [4, 8, 12, 16, 20]) {
+      out[offset++] = shiftedX[tip] * vUnitX + shiftedY[tip] * vUnitY;
+    }
+
+    if (includeV2) {
+      // 5 DIP / IP joint bend cosines (detects hooked index tip in X vs straight D/H)
+      for (final c in chains) {
+        out[offset++] = angleCos(
+          shiftedX[c[2]] - shiftedX[c[1]],
+          shiftedY[c[2]] - shiftedY[c[1]],
+          shiftedX[c[3]] - shiftedX[c[2]],
+          shiftedY[c[3]] - shiftedY[c[2]],
+        );
+      }
+      // 5 overall hook cosines (MCP->PIP vs PIP->TIP, resilient to 2D foreshortening)
+      for (final c in chains) {
+        out[offset++] = angleCos(
+          shiftedX[c[1]] - shiftedX[c[0]],
+          shiftedY[c[1]] - shiftedY[c[0]],
+          shiftedX[c[3]] - shiftedX[c[1]],
+          shiftedY[c[3]] - shiftedY[c[1]],
+        );
+      }
+      // 6 palm-normalized finger reach & index-vs-middle separation (separates X from H/G)
+      final palmLen = dist(0, 9) + 1e-6;
+      final indexReach = dist(5, 8) / palmLen;
+      final middleReach = dist(9, 12) / palmLen;
+      out[offset++] = indexReach;
+      out[offset++] = middleReach;
+      out[offset++] = indexReach - middleReach;
+      out[offset++] = dist(8, 12) / palmLen;
+      out[offset++] = dist(13, 16) / palmLen;
+      out[offset++] = dist(17, 20) / palmLen;
+    }
+    return out;
+  }
+
+  /// Symmetric normalized GLCM Haralick texture features (24 dims):
+  /// 16 gray levels, distance=2, 4 directions (0, 45, 90, 135 deg) x
+  /// [contrast, dissimilarity, homogeneity, ASM, energy, correlation].
+  static Float32List glcmFeatures(
+    Uint8List pixels, {
+    int levels = 16,
+    int distance = 2,
+  }) {
+    const size = 64;
+    if (pixels.length != size * size) {
+      throw ArgumentError('Gambar GLCM harus 64x64.');
+    }
+    final q = Uint8List(size * size);
+    for (var i = 0; i < pixels.length; i++) {
+      q[i] = ((pixels[i] * levels) >> 8).clamp(0, levels - 1);
+    }
+    const dirs = [
+      [1, 0],
+      [1, -1],
+      [0, 1],
+      [1, 1],
+    ];
+    final out = Float32List(glcmFeatureCount);
+    final matrix = Float64List(levels * levels);
+    var offset = 0;
+
+    for (final dir in dirs) {
+      matrix.fillRange(0, matrix.length, 0.0);
+      final dx = dir[0] * distance;
+      final dy = dir[1] * distance;
+      var total = 0.0;
+      for (var y = 0; y < size; y++) {
+        final ny = y + dy;
+        if (ny < 0 || ny >= size) continue;
+        final row = y * size;
+        final nRow = ny * size;
+        for (var x = 0; x < size; x++) {
+          final nx = x + dx;
+          if (nx < 0 || nx >= size) continue;
+          final a = q[row + x];
+          final b = q[nRow + nx];
+          matrix[a * levels + b] += 1.0;
+          matrix[b * levels + a] += 1.0;
+          total += 2.0;
+        }
+      }
+      if (total == 0.0) {
+        offset += 6;
+        continue;
+      }
+      var mu = 0.0;
+      var contrast = 0.0;
+      var dissimilarity = 0.0;
+      var homogeneity = 0.0;
+      var asm = 0.0;
+      for (var i = 0; i < levels; i++) {
+        var rowSum = 0.0;
+        for (var j = 0; j < levels; j++) {
+          final p = matrix[i * levels + j] / total;
+          matrix[i * levels + j] = p;
+          if (p == 0.0) continue;
+          rowSum += p;
+          final diff = (i - j).abs();
+          contrast += diff * diff * p;
+          dissimilarity += diff * p;
+          homogeneity += p / (1.0 + diff * diff);
+          asm += p * p;
+        }
+        mu += i * rowSum;
+      }
+      var variance = 0.0;
+      for (var i = 0; i < levels; i++) {
+        var rowSum = 0.0;
+        for (var j = 0; j < levels; j++) {
+          rowSum += matrix[i * levels + j];
+        }
+        final d = i - mu;
+        variance += d * d * rowSum;
+      }
+      double correlation;
+      if (variance < 1e-12) {
+        correlation = 1.0;
+      } else {
+        var cov = 0.0;
+        for (var i = 0; i < levels; i++) {
+          for (var j = 0; j < levels; j++) {
+            final p = matrix[i * levels + j];
+            if (p != 0.0) {
+              cov += (i - mu) * (j - mu) * p;
+            }
+          }
+        }
+        correlation = (cov / variance).clamp(-1.0, 1.0);
+      }
+      out[offset++] = contrast;
+      out[offset++] = dissimilarity;
+      out[offset++] = homogeneity;
+      out[offset++] = asm;
+      out[offset++] = math.sqrt(asm);
+      out[offset++] = correlation;
+    }
+    return out;
+  }
+
   ({String label, List<double> scores, bool accepted}) predictLandmarks(
-    List<({double x, double y})> landmarks,
-  ) {
-    final features = extractLandmarkFeatures(landmarks);
+    List<({double x, double y})> landmarks, {
+    double imageAspectRatio = 1.0,
+  }) {
+    final features = extractLandmarkFeatures(
+      landmarks,
+      imageAspectRatio: imageAspectRatio,
+    );
     final res = predict(features);
     return (label: res.label, scores: res.scores, accepted: true);
   }
@@ -291,21 +813,36 @@ class SvmHogModel {
     if (features.length != _featureCount) {
       throw ArgumentError.value(features.length, 'features');
     }
-    final input = Float32List(_featureCount);
-    for (var j = 0; j < input.length; j++) {
+    final input = _inputFlat;
+    for (var j = 0; j < _featureCount; j++) {
       final s = _scale[j] == 0 ? 1.0 : _scale[j];
       input[j] = (features[j] - _mean[j]) / s;
     }
     final count = _starts.last;
-    final kernels = Float64List(count);
-    var vectorOffset = 0;
+    final kernels = _kernels;
+    final vec4 = _vectors4;
+    final in4 = _input4;
+    final stride4 = _stride4;
+    final gamma = _gamma;
+    var base = 0;
     for (var i = 0; i < count; i++) {
-      var distance = 0.0;
-      for (var j = 0; j < input.length; j++) {
-        final difference = input[j] - _vectors[vectorOffset++];
-        distance += difference * difference;
+      var s0 = Float32x4.zero();
+      var s1 = Float32x4.zero();
+      var j = 0;
+      for (; j + 1 < stride4; j += 2) {
+        final d0 = in4[j] - vec4[base + j];
+        final d1 = in4[j + 1] - vec4[base + j + 1];
+        s0 += d0 * d0;
+        s1 += d1 * d1;
       }
-      kernels[i] = math.exp(-_gamma * distance);
+      if (j < stride4) {
+        final d = in4[j] - vec4[base + j];
+        s0 += d * d;
+      }
+      final sum = s0 + s1;
+      final distance = sum.x + sum.y + sum.z + sum.w;
+      kernels[i] = math.exp(-gamma * distance);
+      base += stride4;
     }
 
     final votes = Int32List(_labels.length);
@@ -380,7 +917,7 @@ class SvmHogModel {
             ? 0.0
             : values[index + size] - values[index - size];
         final angle = (math.atan2(dy, dx) * 180 / math.pi) % 180;
-        final bin = (angle / 20).floor();
+        final bin = (angle / 20).floor().clamp(0, bins - 1);
         histogram[((y ~/ 8) * cells + x ~/ 8) * bins + bin] += math.sqrt(
           dx * dx + dy * dy,
         );
