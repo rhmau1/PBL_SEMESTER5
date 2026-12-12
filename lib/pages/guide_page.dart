@@ -391,6 +391,16 @@ class _FeatureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final effectiveIconColor = isDarkMode
+        ? (iconColor == GuidePage._blue
+            ? colors.primary
+            : Color.lerp(iconColor, Colors.white, 0.32) ?? iconColor)
+        : iconColor;
+    final effectiveIconBgColor = isDarkMode
+        ? (iconColor == GuidePage._blue
+            ? colors.primaryContainer
+            : effectiveIconColor.withValues(alpha: 0.16))
+        : iconBgColor;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -415,10 +425,16 @@ class _FeatureCard extends StatelessWidget {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: iconBgColor,
+                  color: effectiveIconBgColor,
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: Icon(icon, color: iconColor, size: 24),
+                child: Icon(
+                  icon,
+                  color: isDarkMode && iconColor == GuidePage._blue
+                      ? colors.onPrimaryContainer
+                      : effectiveIconColor,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -458,14 +474,18 @@ class _FeatureCard extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: sub.isHighlight
-                      ? GuidePage._amberBg
+                      ? (isDarkMode
+                          ? const Color(0xFF2D2310)
+                          : GuidePage._amberBg)
                       : isDarkMode
                       ? colors.surfaceContainerHighest
                       : const Color(0xFFF8FAFD),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: sub.isHighlight
-                        ? GuidePage._amberBorder
+                        ? (isDarkMode
+                            ? const Color(0xFF6B501D)
+                            : GuidePage._amberBorder)
                         : isDarkMode
                         ? colors.outlineVariant
                         : const Color(0xFFE8EEF7),
@@ -480,8 +500,10 @@ class _FeatureCard extends StatelessWidget {
                           : Icons.check_circle_outline_rounded,
                       size: 18,
                       color: sub.isHighlight
-                          ? GuidePage._amberText
-                          : GuidePage._blue,
+                          ? (isDarkMode
+                              ? const Color(0xFFFFD580)
+                              : GuidePage._amberText)
+                          : (isDarkMode ? colors.primary : GuidePage._blue),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -492,7 +514,9 @@ class _FeatureCard extends StatelessWidget {
                             sub.title,
                             style: TextStyle(
                               color: sub.isHighlight
-                                  ? GuidePage._amberText
+                                  ? (isDarkMode
+                                      ? const Color(0xFFFFD580)
+                                      : GuidePage._amberText)
                                   : colors.onSurface,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -503,7 +527,9 @@ class _FeatureCard extends StatelessWidget {
                             sub.description,
                             style: TextStyle(
                               color: sub.isHighlight
-                                  ? const Color(0xFF7A3E0E)
+                                  ? (isDarkMode
+                                      ? const Color(0xFFF3DDB0)
+                                      : const Color(0xFF7A3E0E))
                                   : colors.onSurfaceVariant,
                               fontSize: 12,
                               height: 1.4,
@@ -528,12 +554,21 @@ class _DisclaimerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final headerTextColor =
+        isDarkMode ? const Color(0xFFFFD580) : GuidePage._amberText;
+    final bodyTextColor =
+        isDarkMode ? const Color(0xFFF5E6C4) : const Color(0xFF6B3E14);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: GuidePage._amberBg,
+        color: isDarkMode ? const Color(0xFF281F0E) : GuidePage._amberBg,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: GuidePage._amberBorder, width: 1.2),
+        border: Border.all(
+          color: isDarkMode ? const Color(0xFF6B501D) : GuidePage._amberBorder,
+          width: 1.2,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0C9A4D12),
@@ -561,24 +596,24 @@ class _DisclaimerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'PENTING: DISCLAIMER AKURASI',
                       style: TextStyle(
-                        color: GuidePage._amberText,
+                        color: headerTextColor,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.6,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       'Model Bisa Saja Salah Mendeteksi',
                       style: TextStyle(
-                        color: GuidePage._ink,
+                        color: isDarkMode ? colors.onSurface : GuidePage._ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -589,10 +624,10 @@ class _DisclaimerCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Model AI dibangun menggunakan algoritma visi komputer yang memberikan estimasi berdasarkan kecocokan pola tangan. Oleh karena itu:',
             style: TextStyle(
-              color: Color(0xFF6B3E14),
+              color: bodyTextColor,
               fontSize: 12.5,
               height: 1.45,
             ),
@@ -600,34 +635,44 @@ class _DisclaimerCard extends StatelessWidget {
           const SizedBox(height: 10),
           _buildBullet(
             'Akurasi yang diberikan belum tentu 100% benar pada setiap kondisi pencahayaan atau sudut pengambilan.',
+            dotColor: headerTextColor,
+            textColor: bodyTextColor,
           ),
           const SizedBox(height: 6),
           _buildBullet(
             'Pastikan untuk selalu melakukan cek manual di halaman Kamus Isyarat jika hasil deteksi terasa meragukan atau tidak sesuai.',
+            dotColor: headerTextColor,
+            textColor: bodyTextColor,
           ),
           const SizedBox(height: 6),
           _buildBullet(
             'Jadikan hasil deteksi sebagai sarana latihan dan evaluasi, bukan tolok ukur mutlak.',
+            dotColor: headerTextColor,
+            textColor: bodyTextColor,
           ),
         ],
       ),
     );
   }
 
-  static Widget _buildBullet(String text) {
+  static Widget _buildBullet(
+    String text, {
+    required Color dotColor,
+    required Color textColor,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Icon(Icons.circle, size: 6, color: GuidePage._amberText),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Icon(Icons.circle, size: 6, color: dotColor),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              color: Color(0xFF6B3E14),
+            style: TextStyle(
+              color: textColor,
               fontSize: 12,
               height: 1.4,
               fontWeight: FontWeight.w500,

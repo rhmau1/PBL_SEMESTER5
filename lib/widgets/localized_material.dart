@@ -284,6 +284,7 @@ const _englishTranslations = <String, String>{
       'Use a Simple, Uncluttered Background',
   'Lihat Riwayat': 'View History',
   'Luar Biasa': 'Excellent',
+  'Mustahil': 'Impossible',
   'Mustahil (Tingkat Tertinggi)': 'Impossible (Highest Level)',
   'Mode Latihan Bebas': 'Free Practice Mode',
   'Mode Uji per Huruf': 'Test One Letter at a Time',
@@ -496,6 +497,10 @@ const _englishTranslations = <String, String>{
   'Selesai / Simpan Sesi Latihan': 'Finish / Save Practice Session',
   'Selesai Latihan Huruf': 'Finish Letter Practice',
   'Semua riwayat telah dihapus': 'All history deleted',
+  'Belum ada huruf yang terdeteksi pada sesi ini.':
+      'No letters were detected in this session.',
+  'Belum ada huruf yang terdeteksi.': 'No letters detected yet.',
+  '0 XP didapatkan': '0 XP earned',
   'Sesi latihan huruf selesai': 'Letter practice session complete',
   'Sesi Selesai': 'Session Complete',
   'Sesi Terakhir': 'Last Session',

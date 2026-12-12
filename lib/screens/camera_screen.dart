@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:hand_landmarker/hand_landmarker.dart';
 import 'package:sign_language/widgets/localized_material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -13,12 +14,52 @@ import '../models/sign_prediction.dart';
 import '../services/camera_preview_size.dart';
 import '../services/sign_classifier.dart';
 import '../services/stable_sign.dart';
+import '../services/svm_hog_model.dart';
 import '../widgets/full_bleed_camera_preview.dart';
 import '../services/llm_autocorrect_service.dart';
 import '../pages/learning_progress_page.dart';
 import '../widgets/session_complete_sheet.dart';
 
 const _modelSelectionBlue = Color(0xFF2864F0);
+
+/// Remaps normalized raw-sensor MediaPipe landmarks to upright image coordinates.
+List<({double x, double y})> remapSensorLandmarks(
+  List<({double x, double y})> raw,
+  int sensorOrientation,
+) => raw
+    .map(
+      (lm) => switch (sensorOrientation) {
+        90 => (x: 1.0 - lm.y, y: lm.x),
+        180 => (x: 1.0 - lm.x, y: 1.0 - lm.y),
+        270 => (x: lm.y, y: 1.0 - lm.x),
+        _ => (x: lm.x, y: lm.y),
+      },
+    )
+    .toList(growable: false);
+
+class _PendingMpFrame {
+  const _PendingMpFrame({
+    required this.bytes,
+    required this.width,
+    required this.height,
+    required this.stride,
+    required this.pixelStride,
+    required this.rotation,
+    required this.cameraGeneration,
+    required this.recognitionGeneration,
+    required this.controller,
+  });
+
+  final Uint8List bytes;
+  final int width;
+  final int height;
+  final int stride;
+  final int pixelStride;
+  final int rotation;
+  final int cameraGeneration;
+  final int recognitionGeneration;
+  final CameraController controller;
+}
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({
@@ -84,9 +125,11 @@ class _CameraScreenState extends State<CameraScreen>
   static Future<void>? _cameraLifecycleQueue;
   HandLandmarkerPlugin? _handLandmarker;
   StreamSubscription<List<Hand>>? _landmarkSubscription;
-  List<Hand> _latestHands = const [];
-  int _lastHandDetectedAtMs = 0;
   int _lastMpFeedAtMs = 0;
+  bool _mpBusy = false;
+  int _mpSentAtMs = 0;
+  int _staleMpCallbacksToSkip = 0;
+  _PendingMpFrame? _pendingMpFrame;
 
   bool get _isAnalysisActive => _isSessionActive || _isTargetAnalysisActive;
 
@@ -207,6 +250,14 @@ class _CameraScreenState extends State<CameraScreen>
     _selectedTarget = '';
     _resetRecognitionState(clearFreeResults: true, clearTargetResults: true);
     unawaited(_disposeCamera());
+    if (!widget.cameraEnabled || widget.photoMode) {
+      unawaited(_landmarkSubscription?.cancel());
+      _landmarkSubscription = null;
+      _handLandmarker?.dispose();
+      _handLandmarker = null;
+    } else if (_handLandmarker == null) {
+      _initHandLandmarker();
+    }
     if (widget.cameraEnabled && _appIsActive) {
       unawaited(_initializeCameras());
     } else {
@@ -345,7 +396,7 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       _handLandmarker = HandLandmarkerPlugin.create(
         numHands: 1,
-        minHandDetectionConfidence: 0.35,
+        minHandDetectionConfidence: 0.25,
         delegate: HandLandmarkerDelegate.cpu,
       );
     } catch (_) {
@@ -361,12 +412,17 @@ class _CameraScreenState extends State<CameraScreen>
     }
     final plugin = _handLandmarker;
     if (plugin != null) {
-      _landmarkSubscription = plugin.landmarkStream.listen((hands) {
-        _latestHands = hands;
-        if (hands.isNotEmpty) {
-          _lastHandDetectedAtMs = _frameClock.elapsedMilliseconds;
-        }
-      });
+      unawaited(_landmarkSubscription?.cancel());
+      _landmarkSubscription = plugin.landmarkStream.listen(
+        _onLandmarksDetected,
+        onError: (Object error) {
+          _mpBusy = false;
+          _pendingMpFrame = null;
+          if (kDebugMode) {
+            debugPrint('MediaPipe landmarkStream error: $error');
+          }
+        },
+      );
     }
   }
 
@@ -538,6 +594,12 @@ class _CameraScreenState extends State<CameraScreen>
     if (clearTargetResults) _validationPredictions.clear();
     _handDetected = false;
     _latestTargetPrediction = null;
+    if (_mpBusy) {
+      _staleMpCallbacksToSkip++;
+    }
+    _mpBusy = false;
+    _mpSentAtMs = 0;
+    _pendingMpFrame = null;
     _recognitionGeneration++;
     _stableSign.reset();
     _lastFrameAt = -250;
@@ -555,76 +617,148 @@ class _CameraScreenState extends State<CameraScreen>
         cameraImage.planes.isEmpty) {
       return;
     }
-    if (now - _lastMpFeedAtMs >= 80) {
-      _lastMpFeedAtMs = now;
-      try {
-        _handLandmarker?.processFrame(
-          cameraImage,
-          controller.description.sensorOrientation,
+
+    final plugin = _handLandmarker;
+    if (plugin != null) {
+      if (_mpBusy && (now - _mpSentAtMs) > 1200) {
+        _mpBusy = false;
+        _pendingMpFrame = null;
+        _staleMpCallbacksToSkip++;
+      }
+      if (!_mpBusy &&
+          !_processingFrame &&
+          now - _lastMpFeedAtMs >= 70 &&
+          now - _lastFrameAt >= (_handDetected ? 110 : 70)) {
+        final luma = cameraImage.planes.first;
+        _pendingMpFrame = _PendingMpFrame(
+          bytes: Uint8List.fromList(luma.bytes),
+          width: cameraImage.width,
+          height: cameraImage.height,
+          stride: luma.bytesPerRow,
+          pixelStride: luma.bytesPerPixel ?? 1,
+          rotation: controller.description.sensorOrientation,
+          cameraGeneration: _cameraGeneration,
+          recognitionGeneration: _recognitionGeneration,
+          controller: controller,
         );
-      } catch (_) {}
+        _mpBusy = true;
+        _mpSentAtMs = now;
+        _lastMpFeedAtMs = now;
+        try {
+          plugin.processFrame(
+            cameraImage,
+            controller.description.sensorOrientation,
+          );
+        } catch (error) {
+          _mpBusy = false;
+          _pendingMpFrame = null;
+          if (kDebugMode) {
+            debugPrint('MediaPipe processFrame gagal: $error');
+          }
+        }
+      }
+      return;
     }
-    if (_processingFrame || now - _lastFrameAt < 250) {
+
+    // Legacy non-hybrid fallback when MediaPipe plugin is unavailable.
+    final featureCount = SignClassifier.instance.loadedFeatureCount;
+    final isNonHybrid =
+        featureCount == SvmHogModel.hogFeatureCount ||
+        featureCount == SvmHogModel.multimodalFeatureCount;
+    if (!isNonHybrid || _processingFrame || now - _lastFrameAt < 250) {
       return;
     }
     _lastFrameAt = now;
     _processingFrame = true;
-    unawaited(_recognizeFrame(cameraImage, controller));
+    unawaited(_recognizeFallbackLumaFrame(cameraImage, controller));
   }
 
-  Future<void> _recognizeFrame(
-    CameraImage image,
-    CameraController controller,
+  void _onLandmarksDetected(List<Hand> hands) {
+    if (_staleMpCallbacksToSkip > 0) {
+      _staleMpCallbacksToSkip--;
+      return;
+    }
+    _mpBusy = false;
+    final pending = _pendingMpFrame;
+    _pendingMpFrame = null;
+    if (!mounted || !_appIsActive || !_isAnalysisActive) return;
+
+    if (hands.isEmpty || !_hasValidHandLandmarks(hands.first.landmarks)) {
+      _stableSign.add(null, hasForeground: false);
+      if (_handDetected || _isTargetAnalysisActive) {
+        setState(() {
+          _handDetected = false;
+          if (_isTargetAnalysisActive) {
+            _latestTargetPrediction = _stableSign.current;
+          }
+        });
+      }
+      return;
+    }
+
+    final now = _frameClock.elapsedMilliseconds;
+    if (_processingFrame ||
+        pending == null ||
+        now - _lastFrameAt < 120 ||
+        pending.cameraGeneration != _cameraGeneration ||
+        pending.recognitionGeneration != _recognitionGeneration ||
+        !identical(pending.controller, _controller)) {
+      return;
+    }
+
+    _lastFrameAt = now;
+    _processingFrame = true;
+    unawaited(_recognizePairedFrame(pending, hands.first.landmarks));
+  }
+
+  bool _hasValidHandLandmarks(List<Landmark> landmarks) {
+    if (landmarks.length != 21) return false;
+    var minX = 1.0, minY = 1.0, maxX = 0.0, maxY = 0.0;
+    for (final lm in landmarks) {
+      if (!lm.x.isFinite || !lm.y.isFinite) return false;
+      if (lm.x < minX) minX = lm.x;
+      if (lm.y < minY) minY = lm.y;
+      if (lm.x > maxX) maxX = lm.x;
+      if (lm.y > maxY) maxY = lm.y;
+    }
+    return (maxX - minX) >= 0.04 || (maxY - minY) >= 0.04;
+  }
+
+  Future<void> _recognizePairedFrame(
+    _PendingMpFrame frame,
+    List<Landmark> rawLandmarks,
   ) async {
-    final generation = _recognitionGeneration;
     bool isCurrent() =>
         mounted &&
         _appIsActive &&
         _isAnalysisActive &&
-        identical(controller, _controller) &&
-        generation == _recognitionGeneration;
+        identical(frame.controller, _controller) &&
+        frame.cameraGeneration == _cameraGeneration &&
+        frame.recognitionGeneration == _recognitionGeneration;
     try {
-      final luma = image.planes.first;
-      final hasFreshMpHand =
-          _latestHands.isNotEmpty &&
-          (_frameClock.elapsedMilliseconds - _lastHandDetectedAtMs) <= 600;
-      SignPrediction? prediction;
-      if (hasFreshMpHand) {
-        final sensorRot = controller.description.sensorOrientation;
-        final landmarks = _latestHands.first.landmarks
-            .map((lm) {
-              return switch (sensorRot) {
-                90 => (x: 1.0 - lm.y, y: lm.x),
-                180 => (x: 1.0 - lm.x, y: 1.0 - lm.y),
-                270 => (x: lm.y, y: 1.0 - lm.x),
-                _ => (x: lm.x, y: lm.y),
-              };
-            })
-            .toList(growable: false);
-        prediction = await SignClassifier.instance.classifyLumaWithLandmarks(
-          bytes: luma.bytes,
-          width: image.width,
-          height: image.height,
-          stride: luma.bytesPerRow,
-          pixelStride: luma.bytesPerPixel ?? 1,
-          rotation: controller.description.sensorOrientation,
-          landmarks: landmarks,
-        );
+      final landmarks = remapSensorLandmarks(
+        rawLandmarks
+            .map((lm) => (x: lm.x, y: lm.y))
+            .toList(growable: false),
+        frame.rotation,
+      );
+      final sw = kDebugMode ? (Stopwatch()..start()) : null;
+      final prediction = await SignClassifier.instance.classifyLumaWithLandmarks(
+        bytes: frame.bytes,
+        width: frame.width,
+        height: frame.height,
+        stride: frame.stride,
+        pixelStride: frame.pixelStride,
+        rotation: frame.rotation,
+        landmarks: landmarks,
+      );
+      if (kDebugMode) {
         debugPrint(
-          'MP_ORIENT lens=${controller.description.lensDirection.name} '
-          'sensor=${controller.description.sensorOrientation} '
+          'MP_ORIENT lens=${frame.controller.description.lensDirection.name} '
+          'sensor=${frame.rotation} ms=${sw?.elapsedMilliseconds} '
           'w=(${landmarks[0].x.toStringAsFixed(2)},${landmarks[0].y.toStringAsFixed(2)}) '
           'm9=(${landmarks[9].x.toStringAsFixed(2)},${landmarks[9].y.toStringAsFixed(2)}) '
           'pred=${prediction?.label} acc=${prediction?.agreement}',
-        );
-      } else {
-        prediction = await SignClassifier.instance.classifyLuma(
-          bytes: luma.bytes,
-          width: image.width,
-          height: image.height,
-          stride: luma.bytesPerRow,
-          pixelStride: luma.bytesPerPixel ?? 1,
-          rotation: controller.description.sensorOrientation,
         );
       }
       if (!isCurrent()) return;
@@ -644,6 +778,54 @@ class _CameraScreenState extends State<CameraScreen>
     } catch (error) {
       if (!isCurrent()) return;
       debugPrint('SVM-HOG frame gagal diproses: $error');
+      setState(() {
+        _handDetected = false;
+        _latestTargetPrediction = null;
+        _stableSign.add(null, hasForeground: true);
+      });
+    } finally {
+      _processingFrame = false;
+    }
+  }
+
+  Future<void> _recognizeFallbackLumaFrame(
+    CameraImage image,
+    CameraController controller,
+  ) async {
+    final generation = _recognitionGeneration;
+    bool isCurrent() =>
+        mounted &&
+        _appIsActive &&
+        _isAnalysisActive &&
+        identical(controller, _controller) &&
+        generation == _recognitionGeneration;
+    try {
+      final luma = image.planes.first;
+      final prediction = await SignClassifier.instance.classifyLuma(
+        bytes: luma.bytes,
+        width: image.width,
+        height: image.height,
+        stride: luma.bytesPerRow,
+        pixelStride: luma.bytesPerPixel ?? 1,
+        rotation: controller.description.sensorOrientation,
+      );
+      if (!isCurrent()) return;
+      final label = _stableSign.add(
+        prediction?.accepted == true ? prediction!.label : null,
+        hasForeground: prediction != null,
+      );
+      setState(() {
+        _handDetected = prediction != null;
+        if (_isTargetAnalysisActive) {
+          _latestTargetPrediction = _stableSign.current;
+          if (label != null) _validationPredictions.add(label);
+        } else if (label != null) {
+          _sessionLetters.add(label);
+        }
+      });
+    } catch (error) {
+      if (!isCurrent()) return;
+      debugPrint('SVM-HOG fallback frame gagal diproses: $error');
       setState(() {
         _handDetected = false;
         _latestTargetPrediction = null;
@@ -709,7 +891,16 @@ class _CameraScreenState extends State<CameraScreen>
       if (mounted) setState(() {});
       if (mounted) widget.onBusyChanged?.call(false);
     }
-    if (mounted && _appIsActive && showResult) await _showSessionResult();
+    if (mounted && _appIsActive && showResult) {
+      final hasDetections = _selectedTarget.isEmpty
+          ? sequence.isNotEmpty
+          : _validationPredictions.isNotEmpty;
+      if (hasDetections) {
+        await _showSessionResult();
+      } else {
+        _showMessage('Belum ada huruf yang terdeteksi pada sesi ini.');
+      }
+    }
   }
 
   Future<void> _takePhoto() async {
@@ -1009,19 +1200,26 @@ class _CameraScreenState extends State<CameraScreen>
         fit: StackFit.expand,
         children: [
           _buildCameraPreview(),
-          const IgnorePointer(
+          IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0, 0.24, 0.62, 1],
-                  colors: [
-                    Color(0xFFF4F7FC),
-                    Color(0x18FFFFFF),
-                    Color(0x12FFFFFF),
-                    Color(0xFFF4F7FC),
-                  ],
+                  stops: const [0, 0.24, 0.62, 1],
+                  colors: isDarkMode
+                      ? const [
+                          Color(0xFF090D16),
+                          Color(0x18090D16),
+                          Color(0x12090D16),
+                          Color(0xFF090D16),
+                        ]
+                      : const [
+                          Color(0xFFF4F7FC),
+                          Color(0x18FFFFFF),
+                          Color(0x12FFFFFF),
+                          Color(0xFFF4F7FC),
+                        ],
                 ),
               ),
             ),
@@ -1303,8 +1501,14 @@ class _CameraScreenState extends State<CameraScreen>
                             reliable ? prediction.label : 'Belum yakin',
                             style: TextStyle(
                               color: reliable
-                                  ? const Color(0xFF2864F0)
-                                  : const Color(0xFFAE7010),
+                                  ? (Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? colors.primary
+                                      : const Color(0xFF2864F0))
+                                  : (Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFFFFD580)
+                                      : const Color(0xFFAE7010)),
                               fontSize: reliable ? 48 : 24,
                               fontWeight: FontWeight.w900,
                             ),
@@ -1375,8 +1579,16 @@ class _CameraScreenState extends State<CameraScreen>
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF2864F0),
-                            side: const BorderSide(color: Color(0xFF2864F0)),
+                            foregroundColor:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? colors.primary
+                                : const Color(0xFF2864F0),
+                            side: BorderSide(
+                              color:
+                                  Theme.of(context).brightness == Brightness.dark
+                                  ? colors.primary
+                                  : const Color(0xFF2864F0),
+                            ),
                             minimumSize: const Size(0, 52),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(17),

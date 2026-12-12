@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/badge_item.dart';
 import '../models/gamification_progress.dart';
 import 'history_provider.dart';
 
@@ -15,14 +14,6 @@ class NewlyUnlockedBadgesNotifier extends StateNotifier<Set<String>> {
 
   void markBadgeSeen(String badgeId) {
     state = {...state, badgeId};
-  }
-
-  void markAllSeen(Iterable<String> badgeIds) {
-    state = {...state, ...badgeIds};
-  }
-
-  bool isNewlyUnlocked(BadgeItem badge, GamificationProgress progress) {
-    return badge.isUnlocked(progress) && !state.contains(badge.id);
   }
 }
 

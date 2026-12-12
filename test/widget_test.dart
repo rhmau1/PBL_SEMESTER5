@@ -358,6 +358,16 @@ void main() {
           .brightness,
       Brightness.dark,
     );
+    final darkScheme = Theme.of(
+      tester.element(find.byKey(const ValueKey('theme-switch'))),
+    ).colorScheme;
+    expect(darkScheme.onSurface, const Color(0xFFF8FAFC));
+    expect(darkScheme.onSurfaceVariant, const Color(0xFFCBD5E1));
+    expect(darkScheme.primary, const Color(0xFF7FA8FF));
+    final shortcutIcon = tester.widget<Icon>(
+      find.byIcon(Icons.menu_book_rounded).first,
+    );
+    expect(shortcutIcon.color, darkScheme.primary);
     expect(
       tester
           .widget<IconButton>(find.byKey(const ValueKey('theme-switch')))
@@ -422,6 +432,45 @@ void main() {
       find.text('Kepalkan tangan, ibu jari di sisi luar.'),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Kamus letter detail modal follows the dark theme', (
+    tester,
+  ) async {
+    final theme = ThemeData.dark();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: const DictionaryPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('dictionary-letter-A')));
+    await tester.pumpAndSettle();
+
+    final title = find.text('Bentuk tangan huruf A');
+    expect(title, findsOneWidget);
+    expect(tester.widget<Text>(title).style?.color, theme.colorScheme.onSurface);
+
+    final detailCard = tester.widget<Container>(
+      find.ancestor(of: title, matching: find.byType(Container)).first,
+    );
+    expect(
+      (detailCard.decoration! as BoxDecoration).color,
+      theme.colorScheme.surfaceContainerLow,
+    );
+
+    final sheetMaterial = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.text('PANDUAN ASL'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(sheetMaterial.color, theme.colorScheme.surface);
     expect(tester.takeException(), isNull);
   });
 

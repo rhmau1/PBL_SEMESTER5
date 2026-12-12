@@ -22,6 +22,7 @@ class LearningProgressPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ink = colors.onSurface;
     final muted = colors.onSurfaceVariant;
     final blue = colors.primary;
@@ -296,12 +297,12 @@ class LearningProgressPage extends ConsumerWidget {
                                       ),
                                       child: Center(
                                         child: isPassed
-                                            ? const Icon(Icons.check_rounded,
-                                                size: 18, color: Colors.white)
-                                            : const Text('·',
+                                            ? Icon(Icons.check_rounded,
+                                                size: 18, color: colors.onPrimary)
+                                            : Text('·',
                                                 style: TextStyle(
                                                     fontSize: 22,
-                                                    color: Color(0xFF94A3B8))),
+                                                    color: muted)),
                                       ),
                                     ),
                                     const SizedBox(height: 6),
@@ -446,9 +447,13 @@ class LearningProgressPage extends ConsumerWidget {
                                         : (isUnlocked ? 'Diraih' : 'Terkunci'),
                                     style: TextStyle(
                                       color: isNew
-                                          ? const Color(0xFF7D3EC0)
+                                          ? (isDarkMode
+                                              ? const Color(0xFFD6B4FF)
+                                              : const Color(0xFF7D3EC0))
                                           : (isUnlocked
-                                              ? const Color(0xFF00A879)
+                                              ? (isDarkMode
+                                                  ? const Color(0xFF6FE3B9)
+                                                  : const Color(0xFF00A879))
                                               : muted),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,

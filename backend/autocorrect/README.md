@@ -1,23 +1,47 @@
-# Backend koreksi LatihIsyarat
+# Backend Koreksi Kata LatihIsyarat
 
-Saat Latihan Bebas berakhir dengan 2 sampai 120 huruf, Flutter meminta saran secara otomatis. Backend memakai system prompt dan format jawaban dari `main` pada commit `505cdc0`. Jika model mengembalikan status `corrected` dengan saran, aplikasi menampilkan hingga tiga pilihan. Status `already_valid` dan `no_match` membiarkan teks hasil deteksi tetap tampil.
+Layanan Node.js ringan untuk memisahkan spasi dan mengoreksi rangkaian huruf hasil **Latihan Bebas** secara otomatis melalui HTTPS.
 
-## API dan kuota
+---
 
-- `GET /healthz` memeriksa kesiapan server dan mengembalikan `quotaMode: installation`.
-- `POST /v1/installations` menerima JSON `{}` dan menerbitkan token acak. Flutter menyimpan token ini untuk permintaan berikutnya. Traefik membatasi laju penerbitan token per IP dengan burst awal 10 dan pengisian 20 token per jam.
-- `POST /v1/autocorrect` menerima JSON `{"text":"SAYAMAKAN"}` dan header `Authorization: Bearer <token instalasi>`. Server memeriksa hash token dan menyimpan kuota di SQLite. Tiap instalasi mendapat maksimal 3 panggilan dalam 60 detik terakhir dan 30 dalam 60 menit terakhir. Jatah bersama default 250 panggilan per hari UTC, dengan reset pukul 07.00 WIB. Saat kuota tercapai, server mengembalikan `429` dan `Retry-After`.
+## 1. Alur Kerja dengan Aplikasi Flutter
 
-Token instalasi terpisah dari identitas perangkat. Menghapus data aplikasi dapat memicu penerbitan token baru. GPT menerima teks dan instruksi koreksi.
+Saat **Latihan Bebas** selesai dengan **2 sampai 120 huruf** (`[A-Z]{2,120}`), `LlmAutocorrectService` mengirim rangkaian huruf tersebut secara otomatis:
+- Jika model mengembalikan status `corrected` beserta saran, aplikasi menampilkan hingga **3 pilihan** di `SessionCompleteSheet`.
+- Jika statusnya `already_valid` atau `no_match`, teks hasil deteksi asli tetap dipertahankan.
+- Rangkaian asli sudah tersimpan di SQLite sebelum saran ditampilkan, sehingga memilih saran tidak menulis ulang riwayat.
 
-## Deploy dan build Android
+---
 
-Compose memakai jaringan Traefik `coolify` dan resolver TLS `letsencrypt`. Siapkan `AUTOCORRECT_HOST` dan `LLM_SECRET_FILE` di VPS, lalu jalankan `docker compose up --build -d --wait`. File secret perlu bisa dibaca oleh UID 1000 di container. Batas container 256 MiB dan 0,25 vCPU. Default model `gpt-6.2-sol` dan jatah harian bisa diatur melalui `LLM_MODEL` dan `DAILY_LIMIT`.
+## 2. Endpoint API dan Batas Kuota
 
-APK memakai alamat HTTPS VPS bawaan. API key GPT disimpan di VPS.
+| Endpoint | Fungsi | Ketentuan & Batas |
+| --- | --- | --- |
+| `GET /healthz` | Pemeriksaan kesehatan server | Mengembalikan `{ status: "ok", quotaMode: "installation" }`. |
+| `POST /v1/installations` | Registrasi token instalasi anonim | Body harus `{}`. Mengembalikan `201` dengan `token` acak. Traefik membatasi 20/jam (burst 10) per IP. |
+| `POST /v1/autocorrect` | Koreksi teks rangkaian huruf | Header `Authorization: Bearer <token>`, body `{"text":"SAYALAPAR"}` (maks 1.024 byte, `2..120` huruf kapital). Maks **3** request/60 detik dan **30** request/60 menit per token. |
 
-```powershell
+- **Jatah Harian Global**: Default **`250`** panggilan per hari UTC (reset pukul `07.00 WIB`), dikelola oleh SQLite lokal (`quota.sqlite`). Jika tercapai, server merespons `429` dengan header `Retry-After`.
+- **Concurrency & Proteksi**: Maksimal `6` request aktif bersamaan (`503` jika penuh), dengan batas ingress Traefik `10` req/s (burst `20`). Token instalasi terpisah dari identitas perangkat.
+
+---
+
+## 3. Deploy (Docker Compose) & Build Android
+
+Konfigurasi [`compose.yaml`](compose.yaml) terintegrasi dengan jaringan eksternal Traefik `coolify` dan TLS `letsencrypt`:
+
+1. Siapkan environment variable `AUTOCORRECT_HOST` dan file secret `LLM_SECRET_FILE` (dapat dibaca UID `1000` dalam container).
+2. Variabel opsional: `LLM_MODEL` (default `gpt-6.2-sol`), `DAILY_LIMIT` (default `250`), `LLM_COMPLETION_URL`.
+3. Jalankan container (limit resource `256 MiB` RAM, `0.25 vCPU`, read-only rootfs):
+
+```bash
+docker compose up --build -d --wait
+```
+
+APK Flutter memakai alamat HTTPS VPS bawaan tanpa konfigurasi tambahan:
+
+```bash
 flutter build apk --debug
 ```
 
-Gunakan `--dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND` hanya jika perlu menguji backend lain.
+Gunakan `--dart-define=AUTOCORRECT_BASE_URL=https://HOST_BACKEND` hanya bila ingin menguji server backend lain saat pengembangan.

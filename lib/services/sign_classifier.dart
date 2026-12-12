@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import '../models/sign_prediction.dart';
 import 'still_image_hand_detector.dart';
@@ -20,6 +20,8 @@ class SignClassifier {
   final _backend = SvmHogClassifier.instance;
   final _stillDetector = const StillImageHandDetector();
 
+  int? get loadedFeatureCount => _backend.loadedFeatureCount;
+
   Future<void> initialize({SignModel model = SignModel.svmHog}) =>
       _backend.initialize();
 
@@ -32,18 +34,28 @@ class SignClassifier {
     String path, {
     required bool refineUpload,
   }) async {
-    final image = await _stillDetector.loadImage(path);
-    final landmarks = await _stillDetector.detect(image);
+    final sw = kDebugMode ? (Stopwatch()..start()) : null;
+    final decoded = await _stillDetector.loadImageWithGray(path);
+    final decodeMs = sw?.elapsedMilliseconds;
+    final landmarks = await _stillDetector.detect(decoded.image);
+    final mpMs = sw?.elapsedMilliseconds;
     final points = landmarks
         .map((p) => (x: p.dx, y: p.dy))
         .toList(growable: false);
-    return _adapt(
-      await _backend.classifyFileWithLandmarks(
-        path,
-        points,
-        refineUpload: refineUpload,
-      ),
+    final result = await _backend.classifyGrayWithLandmarks(
+      gray: decoded.gray,
+      width: decoded.image.width,
+      height: decoded.image.height,
+      landmarks: points,
+      refineUpload: refineUpload,
     );
+    if (kDebugMode && sw != null) {
+      debugPrint(
+        'STILL_STAGE decode=${decodeMs}ms mediapipe=${mpMs! - decodeMs!}ms '
+        'svm=${sw.elapsedMilliseconds - mpMs}ms total=${sw.elapsedMilliseconds}ms',
+      );
+    }
+    return _adapt(result);
   }
 
   Future<SignPrediction> classifyUploadFile(

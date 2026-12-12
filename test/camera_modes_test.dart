@@ -10,6 +10,7 @@ import 'package:sign_language/models/history_item.dart';
 import 'package:sign_language/pages/detection_page.dart';
 import 'package:sign_language/screens/camera_screen.dart';
 import 'package:sign_language/services/sign_classifier.dart';
+import 'package:sign_language/widgets/camera_overlay_widgets.dart';
 
 const _front = CameraDescription(
   name: 'front',
@@ -100,6 +101,15 @@ class _CameraBackend extends CameraPlatform {
   ) async {
     lockedOrientation = orientation;
   }
+
+  @override
+  bool supportsImageStreaming() => true;
+
+  @override
+  Stream<CameraImageData> onStreamedFrameAvailable(
+    int cameraId, {
+    CameraImageStreamOptions? options,
+  }) => const Stream<CameraImageData>.empty();
 
   @override
   Future<void> dispose(int cameraId) async {
@@ -773,6 +783,118 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       expect(backend.closed, [1, 2]);
+    },
+  );
+
+  testWidgets(
+    'LiveResultCard shows all live letters on one row and auto-scrolls horizontally',
+    (tester) async {
+      final initialLetters = List.generate(
+        25,
+        (i) => String.fromCharCode(65 + (i % 26)),
+      );
+      final updatedLetters = [
+        ...initialLetters,
+        ...List.generate(25, (i) => String.fromCharCode(65 + (i % 26))),
+      ];
+
+      Widget buildCard(List<String> letters) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: LiveResultCard(
+              active: true,
+              handDetected: true,
+              eventCount: letters.length,
+              target: '',
+              latestPrediction: null,
+              correctCount: 0,
+              sessionSequence: letters.join(' '),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildCard(initialLetters));
+      await tester.pump();
+
+      final scrollFinder = find.byKey(const ValueKey('live-result-scroll'));
+      final scrollView = tester.widget<SingleChildScrollView>(scrollFinder);
+      expect(scrollView.scrollDirection, Axis.horizontal);
+      expect(scrollView.controller, isNotNull);
+      expect(scrollView.controller!.position.maxScrollExtent, greaterThan(0));
+      expect(
+        scrollView.controller!.offset,
+        closeTo(scrollView.controller!.position.maxScrollExtent, 0.5),
+      );
+
+      final textFinder = find.descendant(
+        of: scrollFinder,
+        matching: find.byWidgetPredicate((widget) => widget is Text),
+      );
+      final textWidget = tester.widget<Text>(textFinder);
+      expect(textWidget.data, initialLetters.join(' '));
+      expect(textWidget.maxLines, 1);
+      expect(textWidget.softWrap, isFalse);
+      expect(textWidget.overflow, TextOverflow.visible);
+
+      await tester.pumpWidget(buildCard(updatedLetters));
+      await tester.pump();
+
+      expect(tester.widget<Text>(textFinder).data, updatedLetters.join(' '));
+      expect(
+        scrollView.controller!.offset,
+        closeTo(scrollView.controller!.position.maxScrollExtent, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    'finishing free practice with zero detections does not open a dummy result sheet',
+    (tester) async {
+      var savedCount = 0;
+      var isBusy = false;
+      await tester.pumpWidget(
+        _screen(
+          enabled: true,
+          onBusyChanged: (busy) => isBusy = busy,
+          onResultSaved: (_) async {
+            savedCount++;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mulai Latihan Bebas'));
+      for (var i = 0;
+          i < 30 &&
+              find.text('Selesai / Simpan Sesi Latihan').evaluate().isEmpty;
+          i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Selesai / Simpan Sesi Latihan'), findsOneWidget);
+      await tester.tap(find.text('Selesai / Simpan Sesi Latihan'));
+      for (var i = 0; isBusy && i < 30; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      expect(savedCount, 0);
+      expect(find.text('Sesi Selesai'), findsNothing);
+      expect(
+        find.text('Belum ada huruf yang terdeteksi pada sesi ini.'),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
     },
   );
 }

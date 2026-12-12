@@ -37,12 +37,25 @@ class SvmHogInput {
       numChannels: 1,
     );
     for (var y = 0; y < source.height; y++) {
+      final sy0 = y * sample;
+      final sy1 = math.min(height, sy0 + sample);
       for (var x = 0; x < source.width; x++) {
-        source.setPixelR(
-          x,
-          y,
-          bytes[y * sample * stride + x * sample * pixelStride],
-        );
+        if (sample == 1) {
+          source.setPixelR(x, y, bytes[sy0 * stride + x * pixelStride]);
+        } else {
+          final sx0 = x * sample;
+          final sx1 = math.min(width, sx0 + sample);
+          var sum = 0;
+          var count = 0;
+          for (var sy = sy0; sy < sy1; sy++) {
+            final row = sy * stride;
+            for (var sx = sx0; sx < sx1; sx++) {
+              sum += bytes[row + sx * pixelStride];
+              count++;
+            }
+          }
+          source.setPixelR(x, y, (sum / count).round());
+        }
       }
     }
     return rotation == 0 ? source : img.copyRotate(source, angle: rotation);
@@ -57,6 +70,8 @@ class SvmHogInput {
     required double normRight,
     required double normBottom,
     bool tightFraming = true,
+    bool native64 = false,
+    List<({double x, double y})>? landmarks,
   }) {
     final w = image.width;
     final h = image.height;
@@ -67,8 +82,55 @@ class SvmHogInput {
       right: (normRight.clamp(0.0, 1.0) * (w - 1)).round(),
       bottom: (normBottom.clamp(0.0, 1.0) * (h - 1)).round(),
       tightFraming: tightFraming,
+      native64: native64,
+      landmarks: landmarks,
     );
   }
+
+  /// Converts an arbitrary [img.Image] into a flat 8-bit luminance buffer.
+  static Uint8List imageToGrayBytes(img.Image image) {
+    final w = image.width, h = image.height;
+    final gray = Uint8List(w * h);
+    for (var y = 0; y < h; y++) {
+      final row = y * w;
+      for (var x = 0; x < w; x++) {
+        final pixel = image.getPixel(x, y);
+        gray[row + x] = image.numChannels == 1
+            ? pixel.r.toInt().clamp(0, 255)
+            : (0.299 * 255 * pixel.rNormalized +
+                    0.587 * 255 * pixel.gNormalized +
+                    0.114 * 255 * pixel.bNormalized)
+                .round()
+                .clamp(0, 255);
+      }
+    }
+    return gray;
+  }
+
+  /// Direct ROI cropper from a precomputed grayscale buffer using normalized coords.
+  static List<Uint8List> prepareHandCropFromGrayNormalizedRoi(
+    Uint8List gray, {
+    required int width,
+    required int height,
+    required double normLeft,
+    required double normTop,
+    required double normRight,
+    required double normBottom,
+    bool tightFraming = true,
+    bool native64 = false,
+    List<({double x, double y})>? landmarks,
+  }) => prepareHandCropFromGrayRoi(
+    gray,
+    width: width,
+    height: height,
+    left: (normLeft.clamp(0.0, 1.0) * (width - 1)).round(),
+    top: (normTop.clamp(0.0, 1.0) * (height - 1)).round(),
+    right: (normRight.clamp(0.0, 1.0) * (width - 1)).round(),
+    bottom: (normBottom.clamp(0.0, 1.0) * (height - 1)).round(),
+    tightFraming: tightFraming,
+    native64: native64,
+    landmarks: landmarks,
+  );
 
   /// Direct ROI cropper when MediaPipe Hands bounding box is already available.
   static List<Uint8List> prepareHandCropFromRoi(
@@ -78,36 +140,166 @@ class SvmHogInput {
     required int right,
     required int bottom,
     bool tightFraming = true,
+    bool native64 = false,
+    List<({double x, double y})>? landmarks,
+  }) => prepareHandCropFromGrayRoi(
+    imageToGrayBytes(image),
+    width: image.width,
+    height: image.height,
+    left: left,
+    top: top,
+    right: right,
+    bottom: bottom,
+    tightFraming: tightFraming,
+    native64: native64,
+    landmarks: landmarks,
+  );
+
+  /// Crops full-resolution hand ROIs directly from a raw Y-plane luma buffer,
+  /// avoiding whole-frame pre-downsampling blur and unused background rotation.
+  static List<Uint8List>? prepareHandCropsFromLumaNormalizedRoi(
+    Uint8List bytes,
+    int width,
+    int height,
+    int stride,
+    int pixelStride,
+    int rotation, {
+    required double normLeft,
+    required double normTop,
+    required double normRight,
+    required double normBottom,
+    bool tightFraming = true,
+    bool native64 = false,
+    List<({double x, double y})>? landmarks,
   }) {
-    final w = image.width, h = image.height;
+    if (width < 1 ||
+        height < 1 ||
+        pixelStride < 1 ||
+        stride < (width - 1) * pixelStride + 1 ||
+        bytes.length <= (height - 1) * stride + (width - 1) * pixelStride ||
+        !const [0, 90, 180, 270].contains(rotation)) {
+      return null;
+    }
+    final swapped = rotation == 90 || rotation == 270;
+    final uprightW = swapped ? height : width;
+    final uprightH = swapped ? width : height;
+
+    final boxL = (normLeft.clamp(0.0, 1.0) * (uprightW - 1)).round().clamp(
+      0,
+      uprightW - 1,
+    );
+    final boxT = (normTop.clamp(0.0, 1.0) * (uprightH - 1)).round().clamp(
+      0,
+      uprightH - 1,
+    );
+    final boxR = (normRight.clamp(0.0, 1.0) * (uprightW - 1)).round().clamp(
+      boxL,
+      uprightW - 1,
+    );
+    final boxB = (normBottom.clamp(0.0, 1.0) * (uprightH - 1)).round().clamp(
+      boxT,
+      uprightH - 1,
+    );
+    final side = math.max(boxR - boxL + 1, boxB - boxT + 1);
+    final scales = tightFraming ? const [1.06, 1.14] : const [1.2, 1.4];
+
+    // Fast sampled 256-bin median across raw Y-plane matching np.median(gray).
+    final step = width * height > 4096 ? 4 : 1;
+    final histogram = List<int>.filled(256, 0);
+    var sampleCount = 0;
+    for (var sy = 0; sy < height; sy += step) {
+      final row = sy * stride;
+      for (var sx = 0; sx < width; sx += step) {
+        histogram[bytes[row + sx * pixelStride]]++;
+        sampleCount++;
+      }
+    }
+    final fill = _medianFromHistogram(histogram, sampleCount);
+
+    final wm1 = width - 1;
+    final hm1 = height - 1;
+    final crops = <Uint8List>[];
+    for (final margin in scales) {
+      final size = math.max(2, (side * margin).ceil());
+      final x0 = (boxL + boxR + 1 - size) ~/ 2;
+      final y0 = (boxT + boxB + 1 - size) ~/ 2;
+      final crop = img.Image(width: size, height: size, numChannels: 1);
+      for (var y = 0; y < size; y++) {
+        final uy = y0 + y;
+        for (var x = 0; x < size; x++) {
+          final ux = x0 + x;
+          final int v;
+          if (ux >= 0 && ux < uprightW && uy >= 0 && uy < uprightH) {
+            final int sx;
+            final int sy;
+            switch (rotation) {
+              case 90:
+                sx = uy;
+                sy = hm1 - ux;
+              case 180:
+                sx = wm1 - ux;
+                sy = hm1 - uy;
+              case 270:
+                sx = wm1 - uy;
+                sy = ux;
+              default:
+                sx = ux;
+                sy = uy;
+            }
+            v = bytes[sy * stride + sx * pixelStride];
+          } else {
+            v = fill;
+          }
+          crop.setPixelR(x, y, v);
+        }
+      }
+      crops.add(
+        _finalizeHandCrop(
+          crop,
+          x0: x0,
+          y0: y0,
+          size: size,
+          imgWidth: uprightW,
+          imgHeight: uprightH,
+          native64: native64,
+          landmarks: landmarks,
+        ),
+      );
+    }
+    return crops;
+  }
+
+  /// Direct ROI cropper from an 8-bit grayscale buffer, eliminating redundant full-image decodes.
+  static List<Uint8List> prepareHandCropFromGrayRoi(
+    Uint8List gray, {
+    required int width,
+    required int height,
+    required int left,
+    required int top,
+    required int right,
+    required int bottom,
+    bool tightFraming = true,
+    bool native64 = false,
+    List<({double x, double y})>? landmarks,
+  }) {
+    final w = width, h = height;
     final boxL = left.clamp(0, w - 1);
     final boxT = top.clamp(0, h - 1);
     final boxR = right.clamp(boxL, w - 1);
     final boxB = bottom.clamp(boxT, h - 1);
     final side = math.max(boxR - boxL + 1, boxB - boxT + 1);
-    final scales = tightFraming ? const [1.05, 1.12] : const [1.2, 1.4];
+    final scales = tightFraming ? const [1.06, 1.14] : const [1.2, 1.4];
 
-    final gray = Uint8List(w * h);
-    var sum = 0;
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        final pixel = image.getPixel(x, y);
-        final v = image.numChannels == 1
-            ? (255 * pixel.rNormalized).round().clamp(0, 255)
-            : (0.299 * 255 * pixel.rNormalized +
-                    0.587 * 255 * pixel.gNormalized +
-                    0.114 * 255 * pixel.bNormalized)
-                .round()
-                .clamp(0, 255);
-        gray[y * w + x] = v;
-        sum += v;
-      }
+    // Match training's np.median(gray) fill using a 256-bin histogram.
+    final histogram = List<int>.filled(256, 0);
+    for (final value in gray) {
+      histogram[value]++;
     }
-    final fill = (sum / gray.length).round().clamp(0, 255);
+    final fill = _medianFromHistogram(histogram, gray.length);
 
     final crops = <Uint8List>[];
     for (final margin in scales) {
-      final size = (side * margin).ceil();
+      final size = math.max(2, (side * margin).ceil());
       final x0 = (boxL + boxR + 1 - size) ~/ 2;
       final y0 = (boxT + boxB + 1 - size) ~/ 2;
       final crop = img.Image(width: size, height: size, numChannels: 1);
@@ -120,21 +312,189 @@ class SvmHogInput {
           crop.setPixelR(x, y, v);
         }
       }
+      crops.add(
+        _finalizeHandCrop(
+          crop,
+          x0: x0,
+          y0: y0,
+          size: size,
+          imgWidth: w,
+          imgHeight: h,
+          native64: native64,
+          landmarks: landmarks,
+        ),
+      );
+    }
+    return crops;
+  }
+
+  static int _medianFromHistogram(List<int> histogram, int total) {
+    var cumulative = 0;
+    final targetRank = total ~/ 2;
+    for (var v = 0; v < 256; v++) {
+      cumulative += histogram[v];
+      if (cumulative > targetRank) return v;
+    }
+    return 128;
+  }
+
+  static Uint8List _finalizeHandCrop(
+    img.Image crop, {
+    required int x0,
+    required int y0,
+    required int size,
+    required int imgWidth,
+    required int imgHeight,
+    required bool native64,
+    required List<({double x, double y})>? landmarks,
+  }) {
+    final img.Image input;
+    if (native64) {
+      input = img.copyResize(
+        crop,
+        width: 64,
+        height: 64,
+        interpolation: size >= 64
+            ? img.Interpolation.average
+            : img.Interpolation.linear,
+      );
+    } else {
       final small = img.copyResize(
         crop,
         width: 28,
         height: 28,
         interpolation: img.Interpolation.average,
       );
-      final input = img.copyResize(
+      input = img.copyResize(
         small,
         width: 64,
         height: 64,
         interpolation: img.Interpolation.linear,
       );
-      crops.add(Uint8List.fromList(input.getBytes()));
     }
-    return crops;
+    final cropBytes = Uint8List.fromList(input.getBytes());
+    if (native64 && landmarks != null && landmarks.length == 21) {
+      maskHandEnvelope64(
+        cropBytes,
+        landmarks,
+        x0: x0,
+        y0: y0,
+        size: size,
+        imgWidth: imgWidth,
+        imgHeight: imgHeight,
+      );
+    }
+    return cropBytes;
+  }
+
+  /// Suppresses distracting room/clothing background outside the 21-landmark hand envelope.
+  static void maskHandEnvelope64(
+    Uint8List crop64,
+    List<({double x, double y})> landmarks, {
+    required int x0,
+    required int y0,
+    required int size,
+    required int imgWidth,
+    required int imgHeight,
+  }) {
+    if (crop64.length != 64 * 64 || landmarks.length != 21 || size < 1) return;
+    final gx = List<double>.generate(
+      21,
+      (i) =>
+          ((landmarks[i].x.clamp(0.0, 1.0) * (imgWidth - 1)) - x0) *
+          64.0 /
+          size,
+    );
+    final gy = List<double>.generate(
+      21,
+      (i) =>
+          ((landmarks[i].y.clamp(0.0, 1.0) * (imgHeight - 1)) - y0) *
+          64.0 /
+          size,
+    );
+
+    final mask = Uint8List(64 * 64);
+    void stampCircle(double cx, double cy, double r) {
+      final r2 = r * r;
+      final minX = math.max(0, (cx - r).floor());
+      final maxX = math.min(63, (cx + r).ceil());
+      final minY = math.max(0, (cy - r).floor());
+      final maxY = math.min(63, (cy + r).ceil());
+      for (var py = minY; py <= maxY; py++) {
+        final dy = py - cy;
+        final row = py * 64;
+        for (var px = minX; px <= maxX; px++) {
+          final dx = px - cx;
+          if (dx * dx + dy * dy <= r2) {
+            mask[row + px] = 1;
+          }
+        }
+      }
+    }
+
+    const palmEdges = [
+      [0, 5],
+      [0, 9],
+      [0, 13],
+      [0, 17],
+      [5, 17],
+      [1, 9],
+      [2, 13],
+    ];
+    const fingerEdges = [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [5, 6],
+      [6, 7],
+      [7, 8],
+      [9, 10],
+      [10, 11],
+      [11, 12],
+      [13, 14],
+      [14, 15],
+      [15, 16],
+      [17, 18],
+      [18, 19],
+      [19, 20],
+    ];
+    for (final edge in palmEdges) {
+      for (var s = 0; s <= 8; s++) {
+        final t = s / 8.0;
+        stampCircle(
+          gx[edge[0]] + (gx[edge[1]] - gx[edge[0]]) * t,
+          gy[edge[0]] + (gy[edge[1]] - gy[edge[0]]) * t,
+          10.5,
+        );
+      }
+    }
+    for (final edge in fingerEdges) {
+      for (var s = 0; s <= 8; s++) {
+        final t = s / 8.0;
+        stampCircle(
+          gx[edge[0]] + (gx[edge[1]] - gx[edge[0]]) * t,
+          gy[edge[0]] + (gy[edge[1]] - gy[edge[0]]) * t,
+          8.5,
+        );
+      }
+    }
+
+    var bgSum = 0;
+    var bgCount = 0;
+    for (var i = 0; i < crop64.length; i++) {
+      if (mask[i] == 0) {
+        bgSum += crop64[i];
+        bgCount++;
+      }
+    }
+    if (bgCount == 0) return;
+    final bgVal = (bgSum / bgCount).round().clamp(0, 255);
+    for (var i = 0; i < crop64.length; i++) {
+      if (mask[i] == 0) {
+        crop64[i] = bgVal;
+      }
+    }
   }
 
   static ({List<Uint8List> crops, String? rejection}) prepareHandCrops(
