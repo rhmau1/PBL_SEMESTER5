@@ -199,7 +199,7 @@ class StatusPill extends StatelessWidget {
                   ? colors.primary
                   : active
                   ? const Color(0xFFE3A21A)
-                  : const Color(0xFF7585A2),
+                  : colors.onSurfaceVariant,
             ),
             const SizedBox(width: 7),
             Text(
@@ -236,6 +236,9 @@ class ModelOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final accent = Theme.of(context).brightness == Brightness.dark
+        ? colors.primary
+        : _modelSelectionBlue;
     return Material(
       color: selected
           ? colors.primaryContainer.withValues(alpha: 0.55)
@@ -248,9 +251,9 @@ class ModelOption extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.memory_rounded,
-                color: _modelSelectionBlue,
+                color: accent,
                 size: 28,
               ),
               const SizedBox(width: 14),
@@ -280,7 +283,7 @@ class ModelOption extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_unchecked_rounded,
-                color: _modelSelectionBlue,
+                color: accent,
               ),
             ],
           ),
@@ -299,8 +302,12 @@ class ActiveModelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDarkMode ? colors.primary : _modelSelectionBlue;
     return Material(
-      color: colors.surface.withValues(alpha: 0.94),
+      color: isDarkMode
+          ? colors.surfaceContainerLow
+          : colors.surface.withValues(alpha: 0.94),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: const ValueKey('camera-model-selector'),
@@ -315,9 +322,9 @@ class ActiveModelCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.memory_rounded,
-                color: _modelSelectionBlue,
+                color: accent,
                 size: 18,
               ),
               const SizedBox(width: 8),
@@ -348,7 +355,7 @@ class ActiveModelCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.expand_more_rounded, color: _modelSelectionBlue),
+              Icon(Icons.expand_more_rounded, color: accent),
             ],
           ),
         ),
@@ -357,7 +364,7 @@ class ActiveModelCard extends StatelessWidget {
   }
 }
 
-class LiveResultCard extends StatelessWidget {
+class LiveResultCard extends StatefulWidget {
   const LiveResultCard({
     super.key,
     required this.active,
@@ -378,13 +385,54 @@ class LiveResultCard extends StatelessWidget {
   final String sessionSequence;
 
   @override
+  State<LiveResultCard> createState() => _LiveResultCardState();
+}
+
+class _LiveResultCardState extends State<LiveResultCard> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.target.isEmpty && widget.sessionSequence.isNotEmpty) {
+      _scheduleScrollToLatest();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveResultCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.target.isEmpty &&
+        widget.sessionSequence.isNotEmpty &&
+        widget.sessionSequence != oldWidget.sessionSequence) {
+      _scheduleScrollToLatest();
+    }
+  }
+
+  void _scheduleScrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      if (maxExtent > 0) {
+        _scrollController.jumpTo(maxExtent);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final output = target.isNotEmpty
-        ? (handDetected ? latestPrediction : null) ?? '—'
-        : sessionSequence.isNotEmpty
-        ? sessionSequence
-        : active && handDetected
+    final output = widget.target.isNotEmpty
+        ? (widget.handDetected ? widget.latestPrediction : null) ?? '—'
+        : widget.sessionSequence.isNotEmpty
+        ? widget.sessionSequence
+        : widget.active && widget.handDetected
         ? 'Menganalisis...'
         : '—';
     return DecoratedBox(
@@ -408,15 +456,19 @@ class LiveResultCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  active ? Icons.sensors_rounded : Icons.sensors_off_rounded,
-                  color: active ? colors.primary : colors.onSurfaceVariant,
+                  widget.active
+                      ? Icons.sensors_rounded
+                      : Icons.sensors_off_rounded,
+                  color: widget.active
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
                   size: 17,
                 ),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    target.isNotEmpty
-                        ? 'LIVE STREAM UJI HURUF $target'
+                    widget.target.isNotEmpty
+                        ? 'LIVE STREAM UJI HURUF ${widget.target}'
                         : 'LIVE STREAM DETEKSI ISYARAT',
                     style: TextStyle(
                       color: colors.primary,
@@ -429,9 +481,11 @@ class LiveResultCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  active ? 'LIVE' : 'SIAP',
+                  widget.active ? 'LIVE' : 'SIAP',
                   style: TextStyle(
-                    color: active ? colors.primary : colors.onSurfaceVariant,
+                    color: widget.active
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
@@ -447,17 +501,23 @@ class LiveResultCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: colors.outlineVariant),
               ),
-              child: Text(
-                output,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: output == '—'
-                      ? colors.onSurfaceVariant
-                      : colors.onSurface,
-                  fontSize: target.isNotEmpty ? 22 : 16,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.4,
+              child: SingleChildScrollView(
+                key: const ValueKey('live-result-scroll'),
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                child: Text(
+                  output,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  style: TextStyle(
+                    color: output == '—'
+                        ? colors.onSurfaceVariant
+                        : colors.onSurface,
+                    fontSize: widget.target.isNotEmpty ? 22 : 16,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.4,
+                  ),
                 ),
               ),
             ),
@@ -473,24 +533,24 @@ class LiveResultCard extends StatelessWidget {
   }
 
   String get _description {
-    if (target.isNotEmpty) {
-      if (!active) {
+    if (widget.target.isNotEmpty) {
+      if (!widget.active) {
         return 'Deteksi dimulai otomatis saat kamera siap; video tidak direkam.';
       }
-      if (!handDetected) {
+      if (!widget.handDetected) {
         return 'Gunakan latar polos dan pastikan tangan terlihat utuh.';
       }
-      if (latestPrediction == null) {
+      if (widget.latestPrediction == null) {
         return 'Tahan pose sebentar sampai prediksi muncul.';
       }
-      return '$correctCount/$eventCount percobaan stabil benar';
+      return '${widget.correctCount}/${widget.eventCount} percobaan stabil benar';
     }
-    if (!active) {
+    if (!widget.active) {
       return 'Semua huruf stabil akan disusun setelah sesi diakhiri.';
     }
-    if (!handDetected) {
+    if (!widget.handDetected) {
       return 'Gunakan latar polos dan pastikan tangan terlihat utuh.';
     }
-    return '$eventCount huruf tersimpan. Hasil disembunyikan sampai sesi diakhiri.';
+    return '${widget.eventCount} huruf tersimpan. Hasil disembunyikan sampai sesi diakhiri.';
   }
 }
