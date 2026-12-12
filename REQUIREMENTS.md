@@ -74,9 +74,10 @@ Gunakan `flutter pub get` (bukan `flutter pub upgrade`) saat menyamakan lingkung
 
 ### 3.2 Menyiapkan Aset Model SVM (`assets/models/svm_hog.bin.gz`)
 
-Aplikasi dan sebagian test model memuat aset terkompresi gzip pada [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz). Pastikan berkas model tersebut tersedia sebelum membangun APK atau menjalankan seluruh suite test:
+Aplikasi dan sebagian test model memuat aset terkompresi gzip pada [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) yang disimpan menggunakan **Git LFS** (ukurannya melebihi batas 100 MB file Git biasa). Pastikan biner model asli (bukan teks pointer LFS) sudah terunduh sebelum membangun APK atau menjalankan seluruh suite test:
 
-1. Buka [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) di Google Colab.
+0. Jika meng-clone dari GitHub, pastikan `git-lfs` terpasang lalu jalankan `git lfs install && git lfs pull`.
+1. Atau latih ulang mandiri: buka [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) di Google Colab.
 2. Jalankan seluruh sel training untuk mengekspor berkas `svm_hog.bin.gz` (skema V2 **1.935 fitur** atau kompatibel V1 **1.919 fitur**).
 3. Salin hasil ekspor ke `assets/models/svm_hog.bin.gz` pada root repositori.
 
@@ -152,7 +153,7 @@ Output ARM64 berada di `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`
 | Gejala | Solusi |
 | --- | --- |
 | `No pubspec.yaml file found` | Pastikan terminal berada di root repositori yang berisi `pubspec.yaml`. |
-| `Unable to load asset: assets/models/svm_hog.bin.gz` | Pastikan file hasil ekspor Colab sudah disalin ke `assets/models/svm_hog.bin.gz` lalu jalankan `flutter pub get`. |
+| `Unable to load asset: assets/models/svm_hog.bin.gz` atau `Aset SVM tidak valid` | Jalankan `git lfs install && git lfs pull` agar berkas model asli terunduh (bukan pointer Git LFS), atau salin hasil ekspor Colab ke `assets/models/svm_hog.bin.gz` lalu jalankan `flutter pub get`. |
 | Perangkat berstatus `unauthorized` | Buka kunci layar HP dan setujui dialog izin USB debugging. |
 | Build Java/Gradle gagal | Periksa versi JDK aktif lewat `flutter doctor -v` dan sesuaikan dengan target Java 17 / Gradle 9.3.1. |
 | Perubahan Kotlin/native belum berpengaruh | Hentikan aplikasi lalu bangun ulang (`flutter run`), karena perubahan kode Android native tidak masuk lewat hot reload. |

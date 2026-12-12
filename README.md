@@ -64,10 +64,10 @@ Penjelasan alur lengkap, retry detektor, worker isolate, pembobotan fitur, hingg
 
 ## Model & Notebook Training
 
-- **Lokasi Aset Model Runtime**: [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) (format biner `SHG1` terkompresi gzip, 24 kelas huruf `A`–`Y` tanpa `J`/`Z`).
+- **Lokasi Aset Model Runtime**: [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) (format biner `SHG1` terkompresi gzip, 24 kelas huruf `A`–`Y` tanpa `J`/`Z`, dikelola via **Git LFS**).
 - **Isolate Inferensi**: [`SvmHogClassifier`](lib/services/svm_hog_classifier.dart) memuat aset model sekali lalu memproses seluruh klasifikasi gambar/luma di worker `Isolate` terpisah agar UI tetap responsif.
 - **Training Colab**: [`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) melatih RBF SVM dari dataset ASL Alphabet (serta opsional folder foto kamera sendiri `EXTERNAL_TRAIN_DIR`) dengan pemisahan `train_test_split` **sebelum** augmentasi cermin dan rotasi kamera (`±12°` dan `±24°`), pembobotan `block_weights_1935()` (menekankan 54 fitur geometris invarian rotasi/cermin agar huruf berkait seperti `X` tidak tertukar `H`), dan ekspor langsung ke `svm_hog.bin.gz`.
-- Jika `assets/models/svm_hog.bin.gz` belum tersedia setelah clone atau setelah pembaruan model, jalankan notebook Colab tersebut lalu salin berkas `svm_hog.bin.gz` hasil ekspor ke folder [`assets/models/`](assets/models/).
+- Jika setelah `git clone` berkas `assets/models/svm_hog.bin.gz` masih berupa pointer Git LFS atau perlu diperbarui, jalankan `git lfs pull` (pastikan `git-lfs` terpasang) atau jalankan notebook Colab tersebut lalu salin berkas `svm_hog.bin.gz` hasil ekspor ke folder [`assets/models/`](assets/models/).
 
 Lihat pemisahan sumber aset dan lisensi pada [Sumber Aset dan Atribusi](THIRD_PARTY_ASSETS.md).
 
@@ -84,8 +84,10 @@ Saat **Latihan Bebas** diakhiri dengan 2 sampai 120 huruf, [`LlmAutocorrectServi
 Jalankan dari root repositori yang berisi `pubspec.yaml`:
 
 ```bash
+git lfs install
 git clone https://github.com/rhmau1/PBL_SEMESTER5.git
 cd PBL_SEMESTER5
+git lfs pull
 flutter pub get
 flutter devices
 flutter run -d ID_DEVICE
