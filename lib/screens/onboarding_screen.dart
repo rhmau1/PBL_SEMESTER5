@@ -88,9 +88,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDarkMode ? colors.onSurfaceVariant : _muted;
+    final blue = isDarkMode ? colors.primary : _blue;
+    final border =
+        isDarkMode ? colors.outlineVariant : const Color(0xFFD8E1F0);
     final isLastPage = _currentPage == _slides.length - 1;
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: isDarkMode ? colors.surface : _background,
       body: SafeArea(
         child: Column(
           children: [
@@ -101,7 +107,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Text(
                     'PENGENALAN',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: _muted,
+                      color: muted,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2,
                     ),
@@ -142,9 +148,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           width: _currentPage == index ? 24 : 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: _currentPage == index
-                                ? _blue
-                                : const Color(0xFFD8E1F0),
+                            color: _currentPage == index ? blue : border,
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
@@ -167,7 +171,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 ),
                           style: OutlinedButton.styleFrom(
                             shape: const CircleBorder(),
-                            side: const BorderSide(color: Color(0xFFD8E1F0)),
+                            side: BorderSide(color: border),
                             padding: EdgeInsets.zero,
                           ),
                           child: const Icon(Icons.arrow_back_rounded),
@@ -182,6 +186,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             onPressed: _isCompleting ? null : _nextPage,
                             style: FilledButton.styleFrom(
                               backgroundColor: _blue,
+                              foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -241,6 +246,12 @@ class _OnboardingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final blue = isDarkMode ? colors.primary : _OnboardingScreenState._blue;
+    final ink = isDarkMode ? colors.onSurface : _OnboardingScreenState._ink;
+    final muted =
+        isDarkMode ? colors.onSurfaceVariant : _OnboardingScreenState._muted;
     return LayoutBuilder(
       builder: (context, constraints) {
         final visualHeight = (constraints.maxHeight * 0.48).clamp(210.0, 300.0);
@@ -257,8 +268,8 @@ class _OnboardingPage extends StatelessWidget {
               const SizedBox(height: 22),
               Text(
                 '0${index + 1}  /  0${_OnboardingScreenState._slides.length}',
-                style: const TextStyle(
-                  color: _OnboardingScreenState._blue,
+                style: TextStyle(
+                  color: blue,
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.1,
@@ -267,8 +278,8 @@ class _OnboardingPage extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 slide.eyebrow,
-                style: const TextStyle(
-                  color: _OnboardingScreenState._muted,
+                style: TextStyle(
+                  color: muted,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
@@ -278,8 +289,8 @@ class _OnboardingPage extends StatelessWidget {
               Text(
                 slide.title,
                 key: ValueKey('onboarding-title-$index'),
-                style: const TextStyle(
-                  color: _OnboardingScreenState._ink,
+                style: TextStyle(
+                  color: ink,
                   fontSize: 27,
                   height: 1.12,
                   fontWeight: FontWeight.w900,
@@ -289,8 +300,8 @@ class _OnboardingPage extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 slide.description,
-                style: const TextStyle(
-                  color: _OnboardingScreenState._muted,
+                style: TextStyle(
+                  color: muted,
                   fontSize: 14,
                   height: 1.55,
                 ),
@@ -310,16 +321,22 @@ class _OnboardingVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFEAF0FF), Color(0xFFF8FAFF)],
+        gradient: LinearGradient(
+          colors: isDarkMode
+              ? [colors.surfaceContainerLow, colors.surfaceContainer]
+              : const [Color(0xFFEAF0FF), Color(0xFFF8FAFF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: const Color(0xFFDCE6FF)),
+        border: Border.all(
+          color: isDarkMode ? colors.outlineVariant : const Color(0xFFDCE6FF),
+        ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(29),
@@ -339,25 +356,37 @@ class _WelcomeVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       alignment: Alignment.center,
       children: [
         Positioned(
           top: 24,
           left: 28,
-          child: _Bubble(size: 18, color: Color(0xFFBFD3FF)),
+          child: _Bubble(
+            size: 18,
+            color: isDarkMode
+                ? colors.primaryContainer
+                : const Color(0xFFBFD3FF),
+          ),
         ),
         Positioned(
           right: 30,
           bottom: 30,
-          child: _Bubble(size: 28, color: Color(0xFFD5E1FF)),
+          child: _Bubble(
+            size: 28,
+            color: isDarkMode
+                ? colors.secondaryContainer
+                : const Color(0xFFD5E1FF),
+          ),
         ),
         Container(
           width: 182,
           height: 182,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDarkMode ? colors.surfaceContainerHighest : Colors.white,
             borderRadius: BorderRadius.circular(38),
             boxShadow: const [
               BoxShadow(
@@ -425,13 +454,20 @@ class _ModelTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDarkMode ? colors.surfaceContainerHigh : Colors.white;
+    final blue = isDarkMode ? colors.primary : _OnboardingScreenState._blue;
+    final ink = isDarkMode ? colors.onSurface : _OnboardingScreenState._ink;
+    final muted =
+        isDarkMode ? colors.onSurfaceVariant : _OnboardingScreenState._muted;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: selected ? _OnboardingScreenState._blue : Colors.white,
+          color: selected ? blue : cardColor,
           width: 2,
         ),
         boxShadow: const [
@@ -447,14 +483,18 @@ class _ModelTile extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 25,
-            backgroundColor: const Color(0xFFEAF0FF),
-            child: Icon(icon, color: _OnboardingScreenState._blue),
+            backgroundColor:
+                isDarkMode ? colors.primaryContainer : const Color(0xFFEAF0FF),
+            child: Icon(
+              icon,
+              color: isDarkMode ? colors.onPrimaryContainer : blue,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
             name,
-            style: const TextStyle(
-              color: _OnboardingScreenState._ink,
+            style: TextStyle(
+              color: ink,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -462,16 +502,16 @@ class _ModelTile extends StatelessWidget {
           Text(
             detail,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _OnboardingScreenState._muted,
+            style: TextStyle(
+              color: muted,
               fontSize: 10,
             ),
           ),
           if (selected) ...[
             const SizedBox(height: 10),
-            const Icon(
+            Icon(
               Icons.check_circle_rounded,
-              color: _OnboardingScreenState._blue,
+              color: blue,
               size: 18,
             ),
           ],
@@ -486,6 +526,11 @@ class _PracticeVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDarkMode ? colors.surfaceContainerHigh : Colors.white;
+    final blue = isDarkMode ? colors.primary : _OnboardingScreenState._blue;
+    final ink = isDarkMode ? colors.onSurface : _OnboardingScreenState._ink;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -518,7 +563,7 @@ class _PracticeVisual extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: cardColor,
               borderRadius: BorderRadius.circular(18),
               boxShadow: const [
                 BoxShadow(
@@ -528,21 +573,21 @@ class _PracticeVisual extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.center_focus_strong_rounded,
-                  color: Color(0xFF2864F0),
+                  color: blue,
                 ),
-                SizedBox(width: 9),
+                const SizedBox(width: 9),
                 Flexible(
                   child: Text(
                     'Bebas  •  Target huruf',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _OnboardingScreenState._ink,
+                      color: ink,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
@@ -565,10 +610,12 @@ class _FeatureTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDarkMode ? colors.surfaceContainerHigh : Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
@@ -581,12 +628,18 @@ class _FeatureTile extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: _OnboardingScreenState._blue, size: 25),
+          Icon(
+            icon,
+            color: isDarkMode ? colors.primary : _OnboardingScreenState._blue,
+            size: 25,
+          ),
           const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(
-              color: _OnboardingScreenState._ink,
+            style: TextStyle(
+              color: isDarkMode
+                  ? colors.onSurface
+                  : _OnboardingScreenState._ink,
               fontSize: 11,
               fontWeight: FontWeight.w800,
             ),
@@ -602,12 +655,17 @@ class _ProgressVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final blue = isDarkMode ? colors.primary : _OnboardingScreenState._blue;
+    final muted =
+        isDarkMode ? colors.onSurfaceVariant : _OnboardingScreenState._muted;
     return Center(
       child: Container(
         width: 260,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDarkMode ? colors.surfaceContainerHigh : Colors.white,
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(
@@ -620,14 +678,14 @@ class _ProgressVisual extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.auto_graph_rounded, color: Color(0xFF2864F0)),
-                SizedBox(width: 8),
+                Icon(Icons.auto_graph_rounded, color: blue),
+                const SizedBox(width: 8),
                 Text(
                   'PROGRES LATIHAN',
                   style: TextStyle(
-                    color: _OnboardingScreenState._muted,
+                    color: muted,
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.7,
@@ -637,26 +695,28 @@ class _ProgressVisual extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Row(
-              children: const [
-                _LetterBadge(label: 'A', done: true),
-                SizedBox(width: 8),
-                _LetterBadge(label: 'B', done: true),
-                SizedBox(width: 8),
-                _LetterBadge(label: 'C'),
-                SizedBox(width: 8),
-                _LetterBadge(label: 'D'),
-                Spacer(),
-                Icon(Icons.menu_book_rounded, color: Color(0xFF2864F0)),
+              children: [
+                const _LetterBadge(label: 'A', done: true),
+                const SizedBox(width: 8),
+                const _LetterBadge(label: 'B', done: true),
+                const SizedBox(width: 8),
+                const _LetterBadge(label: 'C'),
+                const SizedBox(width: 8),
+                const _LetterBadge(label: 'D'),
+                const Spacer(),
+                Icon(Icons.menu_book_rounded, color: blue),
               ],
             ),
             const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
-              child: const LinearProgressIndicator(
+              child: LinearProgressIndicator(
                 value: 0.55,
                 minHeight: 8,
-                backgroundColor: Color(0xFFEAF0FF),
-                color: Color(0xFF2864F0),
+                backgroundColor: isDarkMode
+                    ? colors.surfaceContainerHighest
+                    : const Color(0xFFEAF0FF),
+                color: blue,
               ),
             ),
           ],
@@ -674,18 +734,28 @@ class _LetterBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: 34,
       height: 34,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: done ? _OnboardingScreenState._blue : const Color(0xFFF4F7FC),
+        color: done
+            ? (isDarkMode ? colors.primary : _OnboardingScreenState._blue)
+            : (isDarkMode
+                ? colors.surfaceContainerHighest
+                : const Color(0xFFF4F7FC)),
         borderRadius: BorderRadius.circular(11),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: done ? Colors.white : _OnboardingScreenState._muted,
+          color: done
+              ? (isDarkMode ? colors.onPrimary : Colors.white)
+              : (isDarkMode
+                  ? colors.onSurfaceVariant
+                  : _OnboardingScreenState._muted),
           fontWeight: FontWeight.w900,
         ),
       ),

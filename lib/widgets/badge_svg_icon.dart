@@ -41,8 +41,16 @@ class BadgeSvgIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final containerSize = size;
     final svgSize = size * 0.76;
+    final resolvedBgColor = !isUnlocked && isDarkMode
+        ? colors.surfaceContainerHighest
+        : _backgroundColor;
+    final resolvedBorderColor = !isUnlocked && isDarkMode
+        ? colors.outlineVariant
+        : _borderColor;
 
     final svgWidget = SvgPicture.asset(
       badge.assetPath,
@@ -55,7 +63,7 @@ class BadgeSvgIcon extends StatelessWidget {
           height: 20,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: _borderColor,
+            color: resolvedBorderColor,
           ),
         ),
       ),
@@ -72,10 +80,10 @@ class BadgeSvgIcon extends StatelessWidget {
       width: containerSize,
       height: containerSize,
       decoration: BoxDecoration(
-        color: _backgroundColor,
+        color: resolvedBgColor,
         shape: BoxShape.circle,
         border: Border.all(
-          color: _borderColor,
+          color: resolvedBorderColor,
           width: 1.5,
         ),
       ),

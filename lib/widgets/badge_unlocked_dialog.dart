@@ -255,7 +255,9 @@ class BadgeUnlockedDialog extends StatelessWidget {
                       size: 20,
                       color: filled
                           ? const Color(0xFF8B5CF6)
-                          : const Color(0xFFCBD5E1),
+                          : (isDarkMode
+                              ? colors.outlineVariant
+                              : const Color(0xFFCBD5E1)),
                     ),
                   );
                 }),
@@ -299,7 +301,9 @@ class BadgeUnlockedDialog extends StatelessWidget {
                         horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: isUnlocked
-                          ? const Color(0xFFE8F8EE)
+                          ? (isDarkMode
+                              ? const Color(0xFF103528)
+                              : const Color(0xFFE8F8EE))
                           : isDarkMode
                           ? colors.surfaceContainerHighest
                           : const Color(0xFFF1F5F9),
@@ -314,16 +318,24 @@ class BadgeUnlockedDialog extends StatelessWidget {
                               : Icons.lock_outline_rounded,
                           size: 13,
                           color: isUnlocked
-                              ? const Color(0xFF00A879)
-                              : const Color(0xFF7585A2),
+                              ? (isDarkMode
+                                  ? const Color(0xFF6FE3B9)
+                                  : const Color(0xFF00A879))
+                              : (isDarkMode
+                                  ? colors.onSurfaceVariant
+                                  : const Color(0xFF7585A2)),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           isUnlocked ? 'Diraih hari ini' : 'Terkunci',
                           style: TextStyle(
                             color: isUnlocked
-                                ? const Color(0xFF00A879)
-                                : const Color(0xFF7585A2),
+                                ? (isDarkMode
+                                    ? const Color(0xFF6FE3B9)
+                                    : const Color(0xFF00A879))
+                                : (isDarkMode
+                                    ? colors.onSurfaceVariant
+                                    : const Color(0xFF7585A2)),
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
