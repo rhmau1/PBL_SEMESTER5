@@ -29,6 +29,8 @@ class HomePage extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ink = colors.onSurface;
     final muted = colors.onSurfaceVariant;
+    final accentBlue = isDarkMode ? colors.primary : _blue;
+    final containerIconBlue = isDarkMode ? colors.onPrimaryContainer : _blue;
     return Scaffold(
       backgroundColor: colors.surface,
       body: SafeArea(
@@ -62,7 +64,8 @@ class HomePage extends StatelessWidget {
                   _PrimaryAction(
                     onTap: () => onNavigate(1),
                     ink: ink,
-                    blue: _blue,
+                    blue: accentBlue,
+                    iconColor: containerIconBlue,
                     muted: muted,
                   ),
                   const SizedBox(height: 10),
@@ -76,7 +79,7 @@ class HomePage extends StatelessWidget {
                           subtitle: 'Temukan gerakan baru',
                           onTap: () => onNavigate(2),
                           ink: ink,
-                          blue: _blue,
+                          blue: accentBlue,
                           muted: muted,
                         ),
                       ),
@@ -88,7 +91,7 @@ class HomePage extends StatelessWidget {
                           subtitle: 'Lihat deteksi sebelumnya',
                           onTap: () => onNavigate(3),
                           ink: ink,
-                          blue: _blue,
+                          blue: accentBlue,
                           muted: muted,
                         ),
                       ),
@@ -98,7 +101,8 @@ class HomePage extends StatelessWidget {
                   _ImageAction(
                     onTap: onUploadTap,
                     ink: ink,
-                    blue: _blue,
+                    blue: accentBlue,
+                    iconColor: containerIconBlue,
                     muted: muted,
                   ),
                   const SizedBox(height: 12),
@@ -112,14 +116,16 @@ class HomePage extends StatelessWidget {
                       ),
                     ),
                     ink: ink,
-                    blue: _blue,
+                    blue: accentBlue,
+                    iconColor: containerIconBlue,
                     muted: muted,
                   ),
                   const SizedBox(height: 12),
                   _GuideAction(
                     onTap: () => _openGuide(context),
                     ink: ink,
-                    blue: _blue,
+                    blue: accentBlue,
+                    iconColor: containerIconBlue,
                     muted: muted,
                   ),
                 ],
@@ -525,12 +531,14 @@ class _PrimaryAction extends StatelessWidget {
     required this.onTap,
     required this.ink,
     required this.blue,
+    required this.iconColor,
     required this.muted,
   });
 
   final VoidCallback onTap;
   final Color ink;
   final Color blue;
+  final Color iconColor;
   final Color muted;
 
   @override
@@ -555,7 +563,7 @@ class _PrimaryAction extends StatelessWidget {
                 ),
                 child: Icon(
                   Icons.center_focus_strong_rounded,
-                  color: blue,
+                  color: iconColor,
                   size: 29,
                 ),
               ),
@@ -662,12 +670,14 @@ class _ImageAction extends StatelessWidget {
     required this.onTap,
     required this.ink,
     required this.blue,
+    required this.iconColor,
     this.muted = const Color(0xFF7585A2),
   });
 
   final VoidCallback onTap;
   final Color ink;
   final Color blue;
+  final Color iconColor;
   final Color muted;
 
   @override
@@ -692,7 +702,7 @@ class _ImageAction extends StatelessWidget {
                 ),
                 child: Icon(
                   Icons.add_photo_alternate_outlined,
-                  color: blue,
+                  color: iconColor,
                   size: 25,
                 ),
               ),
@@ -736,12 +746,14 @@ class _GuideAction extends StatelessWidget {
     required this.onTap,
     required this.ink,
     required this.blue,
+    required this.iconColor,
     required this.muted,
   });
 
   final VoidCallback onTap;
   final Color ink;
   final Color blue;
+  final Color iconColor;
   final Color muted;
 
   @override
@@ -764,7 +776,7 @@ class _GuideAction extends StatelessWidget {
                   color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(Icons.auto_stories_rounded, color: blue, size: 24),
+                child: Icon(Icons.auto_stories_rounded, color: iconColor, size: 24),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -806,12 +818,14 @@ class _GamificationAction extends StatelessWidget {
     required this.onTap,
     required this.ink,
     required this.blue,
+    required this.iconColor,
     required this.muted,
   });
 
   final VoidCallback onTap;
   final Color ink;
   final Color blue;
+  final Color iconColor;
   final Color muted;
 
   @override
@@ -834,7 +848,7 @@ class _GamificationAction extends StatelessWidget {
                   color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(Icons.military_tech_rounded, color: blue, size: 26),
+                child: Icon(Icons.military_tech_rounded, color: iconColor, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
