@@ -163,7 +163,8 @@ class _UploadScreenState extends State<UploadScreen> {
                 path,
                 model: model,
               ))(path);
-    } catch (failure) {
+    } catch (failure, stack) {
+      debugPrint('Upload classify error ($path): $failure\n$stack');
       return _UploadResult(path: path, error: '$failure');
     }
 
@@ -182,7 +183,8 @@ class _UploadScreenState extends State<UploadScreen> {
             ),
           );
         }
-      } catch (failure) {
+      } catch (failure, stack) {
+        debugPrint('Upload save/history error ($path): $failure\n$stack');
         historyError = 'Riwayat belum tersimpan: $failure';
       }
     }
@@ -215,7 +217,8 @@ class _UploadScreenState extends State<UploadScreen> {
         if (!mounted) return;
         setState(() => _results.add(result));
       }
-    } catch (failure) {
+    } catch (failure, stack) {
+      debugPrint('Upload pick/batch error: $failure\n$stack');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Tidak dapat membuka gambar: $failure')),
@@ -230,8 +233,10 @@ class _UploadScreenState extends State<UploadScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ink = colors.onSurface;
     const blue = _modelSelectionBlue;
+    final accentBlue = isDarkMode ? colors.primary : blue;
     return ColoredBox(
       color: colors.surface,
       child: CustomScrollView(
@@ -259,13 +264,17 @@ class _UploadScreenState extends State<UploadScreen> {
                       Container(
                         width: 42,
                         height: 42,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEAF0FF),
+                        decoration: BoxDecoration(
+                          color: isDarkMode
+                              ? colors.primaryContainer
+                              : const Color(0xFFEAF0FF),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.info_outline_rounded,
-                          color: blue,
+                          color: isDarkMode
+                              ? colors.onPrimaryContainer
+                              : accentBlue,
                           size: 22,
                         ),
                       ),
@@ -470,6 +479,8 @@ class _UploadModelOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDarkMode ? colors.primary : _modelSelectionBlue;
     return Material(
       color: selected
           ? colors.primaryContainer.withValues(alpha: 0.55)
@@ -482,7 +493,7 @@ class _UploadModelOption extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(Icons.memory_rounded, color: _modelSelectionBlue, size: 28),
+              Icon(Icons.memory_rounded, color: accent, size: 28),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -510,7 +521,7 @@ class _UploadModelOption extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_unchecked_rounded,
-                color: _modelSelectionBlue,
+                color: accent,
               ),
             ],
           ),
@@ -529,8 +540,12 @@ class _UploadActiveModelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDarkMode ? colors.primary : _modelSelectionBlue;
     return Material(
-      color: colors.surface.withValues(alpha: 0.94),
+      color: isDarkMode
+          ? colors.surfaceContainerLow
+          : colors.surface.withValues(alpha: 0.94),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: const ValueKey('upload-model-selector'),
@@ -545,7 +560,7 @@ class _UploadActiveModelCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.memory_rounded, color: _modelSelectionBlue, size: 18),
+              Icon(Icons.memory_rounded, color: accent, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -574,7 +589,7 @@ class _UploadActiveModelCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.expand_more_rounded, color: _modelSelectionBlue),
+              Icon(Icons.expand_more_rounded, color: accent),
             ],
           ),
         ),
@@ -589,6 +604,8 @@ class _UploadSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final letters = results
         .where((result) => result.accepted)
         .map((result) => result.prediction!.label)
@@ -597,16 +614,18 @@ class _UploadSummary extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF0FF),
+        color: isDarkMode ? colors.primaryContainer : const Color(0xFFEAF0FF),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'URUTAN HASIL TANPA SPASI',
             style: TextStyle(
-              color: Color(0xFF7585A2),
+              color: isDarkMode
+                  ? colors.onSurfaceVariant
+                  : const Color(0xFF7585A2),
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
@@ -616,8 +635,10 @@ class _UploadSummary extends StatelessWidget {
           Text(
             letters.isEmpty ? 'Belum ada hasil yang cukup yakin' : letters,
             key: const ValueKey('upload-letters'),
-            style: const TextStyle(
-              color: Color(0xFF2864F0),
+            style: TextStyle(
+              color: isDarkMode
+                  ? colors.onPrimaryContainer
+                  : const Color(0xFF2864F0),
               fontSize: 28,
               fontWeight: FontWeight.w900,
               letterSpacing: 3,
@@ -707,8 +728,12 @@ class _ResultCard extends StatelessWidget {
                               ? Icons.check_circle_outline_rounded
                               : Icons.info_outline_rounded,
                           color: accepted
-                              ? const Color(0xFF00B982)
-                              : const Color(0xFFE3A21A),
+                              ? (isDarkMode
+                                  ? const Color(0xFF6FE3B9)
+                                  : const Color(0xFF00B982))
+                              : (isDarkMode
+                                  ? const Color(0xFFFFD580)
+                                  : const Color(0xFFE3A21A)),
                           size: 22,
                         ),
                       ],
@@ -727,7 +752,11 @@ class _ResultCard extends StatelessWidget {
                     if (prediction == null)
                       Text(
                         'Gagal memproses: ${result.error}',
-                        style: const TextStyle(color: Color(0xFFC43D3D)),
+                        style: TextStyle(
+                          color: isDarkMode
+                              ? colors.error
+                              : const Color(0xFFC43D3D),
+                        ),
                       )
                     else ...[
                       Text(
@@ -749,8 +778,12 @@ class _ResultCard extends StatelessWidget {
                             : 'Prediksi belum cukup kuat',
                         style: TextStyle(
                           color: accepted
-                              ? const Color(0xFF00A879)
-                              : const Color(0xFFAE7010),
+                              ? (isDarkMode
+                                  ? const Color(0xFF6FE3B9)
+                                  : const Color(0xFF00A879))
+                              : (isDarkMode
+                                  ? const Color(0xFFFFD580)
+                                  : const Color(0xFFAE7010)),
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -764,8 +797,12 @@ class _ResultCard extends StatelessWidget {
                             minHeight: 6,
                             backgroundColor: colors.surfaceContainerHighest,
                             color: accepted
-                                ? const Color(0xFF13B986)
-                                : const Color(0xFFE5AA33),
+                                ? (isDarkMode
+                                    ? const Color(0xFF6FE3B9)
+                                    : const Color(0xFF13B986))
+                                : (isDarkMode
+                                    ? const Color(0xFFFFD580)
+                                    : const Color(0xFFE5AA33)),
                           ),
                         ),
                       ],
@@ -773,8 +810,10 @@ class _ResultCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           result.historyError!,
-                          style: const TextStyle(
-                            color: Color(0xFFC43D3D),
+                          style: TextStyle(
+                            color: isDarkMode
+                                ? colors.error
+                                : const Color(0xFFC43D3D),
                             fontSize: 10,
                           ),
                         ),
@@ -789,9 +828,14 @@ class _ResultCard extends StatelessWidget {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: const Text(
+              child: Text(
                 'Ambil ulang foto dengan seluruh jari terlihat, lalu pilih foto barunya.',
-                style: TextStyle(color: Color(0xFFAE7010), fontSize: 12),
+                style: TextStyle(
+                  color: isDarkMode
+                      ? const Color(0xFFFFD580)
+                      : const Color(0xFFAE7010),
+                  fontSize: 12,
+                ),
               ),
             ),
             Align(
