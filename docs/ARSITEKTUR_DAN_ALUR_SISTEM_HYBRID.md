@@ -113,6 +113,7 @@ Sebelum fitur citra dihitung, `stretchUploadContrast` menerapkan normalisasi kon
    - **42 koordinat mentah `(nx, ny)` `[1839:1881]`**: **`1.60`** (dibatasi agar miring tangan tidak menimpa bentuk jari, mencegah `X` tertarik ke `H`)
    - **54 fitur geometris invarian rotasi & cermin `[1881:1935]`**: **`5.50`**
 4. **Ekspor `SHG1`**: Bobot fitur disisipkan langsung ke `eff_scale = scaler.scale_ / feature_weights` sebelum ditulis ke gzip biner `svm_hog.bin.gz` (`width=1935`), sehingga inferensi Dart cukup menjalankan `(fitur - mean) / eff_scale`.
+5. **Hasil Evaluasi Training Model Aktif**: Model terbaik (`C=25.0`, `gamma=0.0006`) mencapai **akurasi validasi 97,28%** dan **macro F1 97,33%** pada `5.706` sampel *strict unseen* (`18.696` Support Vectors). Rincian deteksi dataset, grid search, metrik per huruf, dan analisis confusion tersedia di [Laporan Hasil Training Model Hybrid GLCM V2](HASIL_TRAINING_MODEL_HYBRID_GLCM_V2.md).
 
 ---
 
