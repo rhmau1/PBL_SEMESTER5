@@ -66,7 +66,8 @@ Penjelasan alur lengkap, retry detektor, worker isolate, pembobotan fitur, hingg
 
 - **Lokasi Aset Model Runtime**: [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) (format biner `SHG1` terkompresi gzip, 24 kelas huruf `A`–`Y` tanpa `J`/`Z`, dikelola via **Git LFS**).
 - **Isolate Inferensi**: [`SvmHogClassifier`](lib/services/svm_hog_classifier.dart) memuat aset model sekali lalu memproses seluruh klasifikasi gambar/luma di worker `Isolate` terpisah agar UI tetap responsif.
-- **Training Colab**: [`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) melatih RBF SVM dari dataset ASL Alphabet (serta opsional folder foto kamera sendiri `EXTERNAL_TRAIN_DIR`) dengan pemisahan `train_test_split` **sebelum** augmentasi cermin dan rotasi kamera (`±12°` dan `±24°`), pembobotan `block_weights_1935()` (menekankan 54 fitur geometris invarian rotasi/cermin agar huruf berkait seperti `X` tidak tertukar `H`), dan ekspor langsung ke `svm_hog.bin.gz`.
+- **Training Colab**: [`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) ([buka di Google Colab](https://colab.research.google.com/drive/1r-yoSG9pPkpKG_xlxxpsNmlUA-xIY9KN?usp=sharing)) melatih RBF SVM dari dataset ASL Alphabet, Sign Language MNIST pose tegak, dan foto kamera sendiri (`EXTERNAL_TRAIN_DIR`) dengan pemisahan `train_test_split` **sebelum** augmentasi cermin dan rotasi kamera (`±12°` dan `±24°`), pembobotan `block_weights_1935()` (menekankan 54 fitur geometris invarian rotasi/cermin agar huruf berkait seperti `X` tidak tertukar `H`), dan ekspor langsung ke `svm_hog.bin.gz`.
+- **Hasil Evaluasi Training**: Model V2 aktif (`C=25.0`, `gamma=0.0006`, `18.696` Support Vectors) mencatat **akurasi validasi 97,28%** dan **macro F1 97,33%** pada `5.706` sampel *strict unseen* — rincian lengkap per huruf dan confusion matrix didokumentasikan di [Laporan Hasil Training Model Hybrid GLCM V2](docs/HASIL_TRAINING_MODEL_HYBRID_GLCM_V2.md).
 - Jika setelah `git clone` berkas `assets/models/svm_hog.bin.gz` masih berupa pointer Git LFS atau perlu diperbarui, jalankan `git lfs pull` (pastikan `git-lfs` terpasang) atau jalankan notebook Colab tersebut lalu salin berkas `svm_hog.bin.gz` hasil ekspor ke folder [`assets/models/`](assets/models/).
 
 Lihat pemisahan sumber aset dan lisensi pada [Sumber Aset dan Atribusi](THIRD_PARTY_ASSETS.md).
@@ -111,7 +112,7 @@ Detail kebutuhan SDK, versi paket terkunci, setup JDK/Android, dan langkah build
 android/           Native Android, Gradle 9.3.1, bridge CameraX, dan StillImageHandLandmarker
 assets/            Model SVM (assets/models/svm_hog.bin.gz), gambar panduan (signs/), badges/, logo/
 backend/           Layanan HTTPS autocorrect berbasis Node.js + SQLite kuota & Docker Compose
-docs/              Dokumentasi arsitektur teknis dan alur sistem deteksi Hybrid
+docs/              Dokumentasi arsitektur teknis, alur deteksi Hybrid, dan laporan hasil training model
 integration_test/  Skenario UI end-to-end pada perangkat Android fisik
 lib/
   models/          Model data prediksi, riwayat, panduan pose, dan gamifikasi
