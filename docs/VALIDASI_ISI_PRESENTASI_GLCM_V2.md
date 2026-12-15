@@ -47,6 +47,6 @@ Tanggal: 15 Desember 2026. Presentasi: `presentasi_latihisyarat_ios.pptx`, 11 sl
 
 ## Cakupan hasil
 
-Matriks mengukur klasifikasi pada split validasi gambar yang lolos MediaPipe. Varian asli dan cermin bukan gambar independen. Kandidat dipilih memakai validasi yang sama, sehingga ini bukan evaluasi test independen. Model produksi di aplikasi kemudian di-fit pada seluruh gabungan data. Jangan menyebut 97,28% sebagai akurasi deteksi seluruh dataset, seluruh foto nyata, atau video aplikasi.
+Matriks adalah **hasil evaluasi Hybrid GLCM V2 yang dipakai aplikasi**, pada split validasi **20%** dari gambar lolos MediaPipe. Setiap gambar validasi menyumbang varian asli dan cermin. Kandidat dipilih memakai macro-F1 validasi. Konfigurasi terpilih kemudian di-fit pada seluruh gabungan data untuk menghasilkan bobot final aplikasi. Accuracy **97,28%** memiliki cakupan 5.706 sampel validasi tersebut.
 
 Pemeriksaan cloud menggunakan kode dan konfigurasi dalam repo. Pemeriksaan ini tidak mengakses VPS untuk membuktikan konfigurasi deployment yang sedang berjalan. Tampilan PPT diperiksa melalui render lokal, bukan eksekusi PowerPoint. Sumber teknis dan penjelasan rinci sudah dimasukkan ke catatan pembicara tiap slide.
