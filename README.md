@@ -34,17 +34,22 @@
 Foto / Upload Galeri
   -> Single decode + orientasi EXIF + konversi buffer grayscale
   -> StillImageHandDetector (MediaPipe IMAGE, numHands=1, timeout 15 detik)
-       retry 3 tahap: langsung -> padding tepi median 20% -> center-crop 60%
+       maksimal 4 percobaan: langsung -> padding tepi median 20% -> center-crop 80% -> center-crop 60%
   -> Dua crop persegi 64x64 (skala 1,06 & 1,14) + masking envelope tangan
   -> Ekstraksi 1.935 fitur V2 (atau 1.919 V1) + mirror-aware RBF SVM di Worker Isolate
-  -> Keputusan berdasarkan kesepakatan crop (Foto) / margin skor >= 0,5 (Upload)
+  -> Kesepakatan pasangan + margin skor >= 0,25 (Foto) / >= 0,50 (Upload)
 
 Video Live Kamera
   -> Feed adaptif MediaPipe LIVE_STREAM (sensor landmark dipetakan 0/90/180/270)
-  -> Pairing 1:1 frame luma (box-averaged) dengan landmark MediaPipe + aspect ratio
+  -> Pasangkan buffer Y-plane dengan landmark dari frame yang sama
+  -> Crop ROI langsung dari Y-plane resolusi asli + remap orientasi + aspect ratio
   -> Crop 64x64 + ekstraksi fitur + mirror-aware RBF SVM (gap >= 0,25)
   -> Stabilisasi StableSign (3/4 konsensus) -> rangkaian huruf sesi
 ```
+
+Pada jalur Hybrid aktif, klasifikasi video memiliki jeda minimal `120 ms` dan menunggu proses sebelumnya selesai. Kecepatan aktual mengikuti waktu deteksi dan inferensi perangkat. `StableSign` menerima minimal tiga label sama dalam jendela maksimal empat hasil analisis. Huruf berbeda yang stabil dapat dicatat berikutnya. Dua callback tanpa tangan mengosongkan jendela dan membuka pengunci agar huruf yang sama dapat dicatat lagi.
+
+Margin `0,50` dan `0,25` merupakan selisih skor keputusan SVM. Aplikasi mengembalikan `confidence: null` untuk hasil model ini.
 
 ### Komponen Vektor Fitur Hybrid GLCM V2 (1.935 Dimensi)
 
@@ -66,11 +71,22 @@ Penjelasan alur lengkap, retry detektor, worker isolate, pembobotan fitur, hingg
 
 - **Lokasi Aset Model Runtime**: [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) (format biner `SHG1` terkompresi gzip, 24 kelas huruf `A`–`Y` tanpa `J`/`Z`, dikelola via **Git LFS**).
 - **Isolate Inferensi**: [`SvmHogClassifier`](lib/services/svm_hog_classifier.dart) memuat aset model sekali lalu memproses seluruh klasifikasi gambar/luma di worker `Isolate` terpisah agar UI tetap responsif.
-- **Training Colab**: [`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) ([buka di Google Colab](https://colab.research.google.com/drive/1r-yoSG9pPkpKG_xlxxpsNmlUA-xIY9KN?usp=sharing)) melatih RBF SVM dari dataset ASL Alphabet, Sign Language MNIST pose tegak, dan foto kamera sendiri (`EXTERNAL_TRAIN_DIR`) dengan pemisahan `train_test_split` **sebelum** augmentasi cermin dan rotasi kamera (`±12°` dan `±24°`), pembobotan `block_weights_1935()` (menekankan 54 fitur geometris invarian rotasi/cermin agar huruf berkait seperti `X` tidak tertukar `H`), dan ekspor langsung ke `svm_hog.bin.gz`.
-- **Hasil Evaluasi Training**: Model V2 aktif (`C=25.0`, `gamma=0.0006`, `18.696` Support Vectors) mencatat **akurasi validasi 97,28%** dan **macro F1 97,33%** pada `5.706` sampel *strict unseen* — rincian lengkap per huruf dan confusion matrix didokumentasikan di [Laporan Hasil Training Model Hybrid GLCM V2](docs/HASIL_TRAINING_MODEL_HYBRID_GLCM_V2.md).
+- **Training Colab** menggunakan [`TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb). Dataset diperiksa dengan MediaPipe, di-crop, kemudian `raw_records` dibagi 80% latih dan 20% validasi dengan seed `42`. Setelah split, notebook melakukan augmentasi, ekstraksi fitur, `StandardScaler`, pembobotan fitur, dan pencarian enam konfigurasi RBF SVM. Konfigurasi dipilih berdasarkan macro-F1 validasi, kemudian model final dilatih pada seluruh data dan diekspor ke `svm_hog.bin.gz`. [Notebook Google Colab](https://colab.research.google.com/drive/1r-yoSG9pPkpKG_xlxxpsNmlUA-xIY9KN?usp=sharing)
+- **Hasil evaluasi Hybrid GLCM V2 yang dipakai aplikasi** memakai `C=25.0` dan `gamma=0.0006`. Confusion matrix 24×24 memuat **5.551 benar dan 155 salah dari 5.706 sampel**, dengan **accuracy/micro-F1 97,28%** dan **macro-F1 97,33%**. Evaluasi menggunakan split validasi 20% berupa 2.853 gambar yang lolos MediaPipe beserta versi cerminnya. Model final di aplikasi memiliki **18.696 support vector** setelah pelatihan pada seluruh data. [Laporan hasil dan confusion matrix](docs/HASIL_TRAINING_MODEL_HYBRID_GLCM_V2.md)
 - Jika setelah `git clone` berkas `assets/models/svm_hog.bin.gz` masih berupa pointer Git LFS atau perlu diperbarui, jalankan `git lfs pull` (pastikan `git-lfs` terpasang) atau jalankan notebook Colab tersebut lalu salin berkas `svm_hog.bin.gz` hasil ekspor ke folder [`assets/models/`](assets/models/).
 
 Lihat pemisahan sumber aset dan lisensi pada [Sumber Aset dan Atribusi](THIRD_PARTY_ASSETS.md).
+
+### Dataset pada hasil training V2
+
+| Sumber | Gambar tersedia untuk 24 kelas | Dipindai | Lolos MediaPipe dan dipakai |
+| --- | ---: | ---: | ---: |
+| ASL Alphabet | 72.000 | 14.137 | 12.000 |
+| Sign Language MNIST, CSV train | 27.455 | 22.026 | 2.202 |
+| Foto kamera Fijri | 63 | 63 | 63 |
+| **Total** | **99.518** | **36.226** | **14.265** |
+
+Target pengumpulan ASL Alphabet adalah 500 gambar lolos per huruf dan MNIST 120 gambar lolos per huruf. MNIST 28×28 diperbesar ke 256×256 untuk deteksi. Gambar yang gagal dideteksi dilewati. Split menghasilkan 11.412 gambar latih dan 2.853 gambar validasi sebelum augmentasi. Latih menjadi 68.472 sampel (6×), validasi menjadi 5.706 sampel (asli dan cermin), dan pelatihan final menggunakan 85.590 sampel (14.265 × 6). Rincian sumber, jumlah per kelas, dan bukti prediksi tersedia dalam laporan hasil.
 
 ---
 

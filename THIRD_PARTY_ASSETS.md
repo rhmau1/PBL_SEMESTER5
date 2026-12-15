@@ -33,13 +33,16 @@ Dari 21 titik `(x, y)` MediaPipe, aplikasi menghitung hingga **96 fitur geometri
 | --- | --- |
 | **Lokasi aset runtime** | [`assets/models/svm_hog.bin.gz`](assets/models/svm_hog.bin.gz) |
 | **Format biner** | Header `SHG1` dibungkus gzip (`StandardScaler` + parameter RBF SVC) |
-| **Dimensi fitur didukung** | **1.935 (Hybrid GLCM V2 — direkomendasikan)**, 1.919 (Hybrid GLCM V1), 1.867 (Hybrid), 1.815 (Multimodal), 1.764 (HOG), 52 (Landmark) |
+| **Dimensi aset aktif** | **1.935 (Hybrid GLCM V2)** |
+| **Dimensi lain yang didukung kode** | 1.919 (Hybrid GLCM V1), 1.867 (Hybrid), 1.815 (Multimodal), 1.764 (HOG), 52 (Landmark) |
 | **Jumlah kelas** | 24 huruf statis (`A`–`Y` tanpa `J` dan `Z`) |
 | **Sumber notebook training** | [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) |
 
 ### Sumber Dataset Training pada Notebook
 
-Notebook training di repositori ini mengambil dataset [ASL Alphabet (grassknoted)](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) melalui `kagglehub` (atau fallback `debashishsau/aslamerican-sign-language-aplhabet-dataset` / ZIP lokal), serta menyediakan opsi `EXTERNAL_TRAIN_DIR` untuk menambahkan foto kamera perangkat sendiri. Dataset yang dipakai tunduk pada lisensi masing-masing sumber dataset di Kaggle.
+Hasil training V2 menggunakan **12.000 gambar ASL Alphabet**, **2.202 gambar Sign Language MNIST dari CSV train**, dan **63 foto kamera Fijri**. Ketiganya lolos deteksi MediaPipe sebelum menjadi data training. Sumber publiknya adalah [ASL Alphabet (grassknoted)](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) dan [Sign Language MNIST (Datamunge)](https://www.kaggle.com/datasets/datamunge/sign-language-mnist).
+
+Notebook mengambil ASL Alphabet melalui `kagglehub` dengan fallback `debashishsau/aslamerican-sign-language-aplhabet-dataset` atau ZIP lokal. Foto kamera dibaca dari `EXTERNAL_TRAIN_DIR`, yang perlu diisi untuk memakai sumber tersebut. Arsip sumber kamera tersedia di [folder Drive Fijri](https://drive.google.com/drive/folders/1vmExj5M-DXXhLHRwkiEyGjRqCwhDi-UE). Dataset mengikuti lisensi dan izin masing-masing sumber. Jumlah pemindaian, kuota, dan pembagian data dijelaskan dalam [laporan training V2](docs/HASIL_TRAINING_MODEL_HYBRID_GLCM_V2.md).
 
 ---
 

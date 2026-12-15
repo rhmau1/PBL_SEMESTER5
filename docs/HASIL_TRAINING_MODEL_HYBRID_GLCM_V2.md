@@ -2,10 +2,13 @@
 
 Dokumen ini merangkum hasil pelatihan dan evaluasi model klasifikasi **24 huruf ASL statis** (`A`–`Y` tanpa `J` dan `Z`) menggunakan skema **Hybrid GLCM RBF SVM V2 (1.935 dimensi)**.
 
+Model aktif aplikasi tersimpan di `assets/models/svm_hog.bin.gz`. Confusion matrix dalam laporan ini adalah **hasil evaluasi Hybrid GLCM V2 yang dipakai aplikasi**, pada split validasi 20% dari gambar yang lolos MediaPipe. Model final aplikasi di-fit pada seluruh data setelah pemilihan konfigurasi.
+
 - **Notebook Google Colab**: [LatihIsyarat — Training Hybrid GLCM V2 (Colab)](https://colab.research.google.com/drive/1r-yoSG9pPkpKG_xlxxpsNmlUA-xIY9KN?usp=sharing)
 - **Salinan Notebook di Repositori**: [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](../training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb)
 - **Artefak Model Bundled**: [`assets/models/svm_hog.bin.gz`](../assets/models/svm_hog.bin.gz) (format `SHG1`, dikelola via Git LFS)
 - **Arsitektur Pipeline Terkait**: [`docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md`](ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md)
+- **Confusion matrix lengkap (15 Desember 2026)**: [Matriks 24×24 dan laporan hasil](#62-confusion-matrix-lengkap-15-desember-2026).
 
 ---
 
@@ -18,8 +21,8 @@ Dokumen ini merangkum hasil pelatihan dan evaluasi model klasifikasi **24 huruf 
 | **Dimensi Fitur** | **1.935** (`1.764` HOG + `40` LBP + `24` GLCM + `7` Hu + `4` Kontur + `96` Rich Landmarks V2) |
 | **Total Sampel Mentah Terdeteksi** | **14.265 gambar** (dari **36.226 gambar** yang dipindai di 3 sumber data) |
 | **Ukuran Split Latih (80% + augmentasi 6×)** | **68.472 × 1.935** (dari `11.412` gambar mentah) |
-| **Ukuran Split Validasi (*strict unseen*, 20% + cermin 2×)** | **5.706 × 1.935** (dari `2.853` gambar mentah) |
-| **Akurasi Validasi (*Strict Unseen*)** | **97,28%** (`0.973` — tepat `5.551 / 5.706` sampel) |
+| **Ukuran Split Validasi (20% + cermin 2×)** | **5.706 × 1.935** (dari `2.853` gambar mentah) |
+| **Akurasi / Micro-F1 Validasi** | **97,28%** (`5.551 / 5.706` sampel) |
 | **Macro F1-Score Validasi** | **97,33%** (`0.973`; Macro Precision `0.974`, Macro Recall `0.973`) |
 | **Weighted Avg (Precision / Recall / F1)** | `0.973` / `0.973` / `0.973` |
 | **Dataset Retrain Model Final (100% + augmentasi 6×)** | **85.590 × 1.935** (dari `14.265` gambar mentah) |
@@ -71,15 +74,15 @@ Pelatihan menggabungkan **tiga sumber data** yang seluruhnya disaring terlebih d
 
 ### 2.2 Catatan Karakteristik Deteksi Dataset
 
-- **ASL_Alphabet**: Seluruh 24 kelas berhasil mencapai kuota seimbang **500 gambar/huruf**. Kelas dengan tingkat kegagalan deteksi tertinggi pada pemindaian awal adalah **`N`** (membutuhkan `849` pemindaian untuk 500 sampel) dan **`M`** (`665` pemindaian) karena jari terlipat rapat menutupi telapak, sedangkan yang paling mudah terdeteksi adalah **`F`** (`503` pemindaian) dan **`K`** (`530` pemindaian).
-- **Sign_MNIST_Upright**: Karena berasal dari citra grayscale beresolusi `28×28` yang di-upscale ke `256×256` dengan kontras terpotong, deteksi MediaPipe jauh lebih selektif (`10,00%` keseluruhan). Kelas seperti **`U` (`5/1.161`)**, **`W` (`16/1.225`)**, **`P` (`53/1.088`)**, **`T` (`53/1.186`)**, **`C` (`56/1.144`)**, dan **`Q` (`57/1.279`)** memindai habis seluruh pool kelasnya tanpa mencapai target 120. Sebaliknya, 10 huruf (`A, B, D, E, F, I, M, N, O, Y`) berhasil mencapai kuota penuh 120 gambar untuk memperkuat pose tegak gaya kamus.
+- **ASL_Alphabet** mencapai kuota **500 gambar/huruf** pada seluruh 24 kelas. `N` membutuhkan pemindaian terbanyak, yaitu **849** gambar, disusul `M` **665** dan `B` **648**. `F` membutuhkan pemindaian paling sedikit, yaitu **503** gambar. Angka ini dihitung sampai kuota setiap kelas terpenuhi.
+- **Sign_MNIST_Upright** berasal dari citra grayscale `28×28` yang diperbesar ke `256×256` untuk deteksi. Jumlah lolosnya **2.202 dari 22.026 gambar dipindai (10,00%)**. `U` hanya meloloskan **5/1.161**, `W` **16/1.225**, `P` **53/1.088**, `T` **53/1.186**, `C` **56/1.144**, dan `Q` **57/1.279**. Sepuluh huruf (`A, B, D, E, F, I, M, N, O, Y`) mencapai kuota penuh 120 gambar.
 - **Camera_HP**: Seluruh **63 foto kamera HP pribadi (100%)** berhasil dideteksi pada seluruh 24 kelas (masing-masing 2–4 foto per huruf).
 
 ---
 
-## 3. Alur Pembagian Data (*Leakage-Free*) & Augmentasi
+## 3. Alur Pembagian Data dan Augmentasi
 
-Untuk mencegah *data leakage* akibat kemiripan sampel hasil augmentasi, pemisahan data (`train_test_split`, rasio **80:20**, `stratify=labels_raw`, `random_state=42`) dilakukan pada level `raw_records` **sebelum** augmentasi cermin maupun augmentasi kamera diterapkan:
+Pemisahan data memakai `train_test_split`, rasio **80:20**, `stratify=labels_raw`, dan `random_state=42` pada level `raw_records` **sebelum** augmentasi cermin, augmentasi kamera, dan ekstraksi fitur. Semua turunan augmentasi suatu gambar mengikuti subset asalnya.
 
 ```mermaid
 flowchart LR
@@ -88,26 +91,33 @@ flowchart LR
     SPLIT -->|"80% Latih (11.412 citra)"| AUGTR["Mirror 2x + 2 Rotasi Kamera (+-12 deg, +-24 deg) + Blur/Kontras/Jitter"]
     AUGTR --> XTR["X_tr: (68.472, 1.935) -> Fit StandardScaler + Grid Search RBF SVM"]
 
-    SPLIT -->|"20% Validasi Unseen (2.853 citra)"| AUGVAL["Mirror 2x Saja (Tanpa Augmentasi Kamera)"]
-    AUGVAL --> XVAL["X_val: (5.706, 1.935) -> Evaluasi Strict Unseen (Best: 97,28%)"]
+    SPLIT -->|"20% Validasi (2.853 citra)"| AUGVAL["Mirror 2x Saja (Tanpa Augmentasi Kamera)"]
+    AUGVAL --> XVAL["X_val: (5.706, 1.935) -> Evaluasi Validasi (Best: 97,28%)"]
 
     XTR -->|"Kunci C=25.0, gamma=0.0006"| FULL["Retrain 100% Data (14.265 x 6 = 85.590 sampel)"]
     FULL --> EXPORT["Ekspor SHG1: svm_hog.bin.gz (18.696 SV, 105.672.784 bytes)"]
 ```
 
-Pembobotan fitur (`block_weights_1935`) yang diterapkan setelah `StandardScaler` sebelum melatih RBF SVM:
-- `HOG [0:1764]`: **`0.25`** (ditekan agar noise latar belakang tidak mengalahkan bentuk jari)
+`StandardScaler` di-fit pada fitur latih. Setelah standardisasi, `block_weights_1935` mengalikan setiap blok fitur sebelum pelatihan RBF SVM.
+
+- `HOG [0:1764]`: **`0.25`**
 - `Uniform LBP 2×2 [1764:1804]`: **`0.80`**
 - `GLCM [1804:1828]`: **`2.20`** (tekstur kulit/ruas jari)
 - `Hu Moments + Geometri Kontur [1828:1839]`: **`0.70`**
-- `42 Koordinat Landmark Mentah (nx, ny) [1839:1881]`: **`1.60`** (dibatasi agar kemiringan tangan tidak menimpa bentuk jari)
-- `54 Fitur Geometris Invarian Rotasi & Cermin [1881:1935]`: **`5.50`** (sudut PIP, DIP, hook total, rasio jangkauan jari, dan basis telapak)
+- `42 Koordinat Landmark Ternormalisasi (nx, ny) [1839:1881]`: **`1.60`**
+- `54 Fitur Geometri [1881:1935]`: **`5.50`** (jarak, sudut PIP/DIP, hook total, rasio jangkauan jari, dan basis telapak)
+
+Setiap gambar latih menghasilkan enam sampel, yaitu asli, cermin, dua variasi kamera, serta cermin kedua variasi itu. Sudut variasi diambil acak dalam rentang ±12° dan ±24°. Intensitas diubah dengan alpha 0,75–1,22 dan beta −18–18, lalu Gaussian blur 3×3 sigma 0,7 dan jitter landmark sigma 0,006. Validasi menghasilkan dua sampel per gambar, yaitu asli dan cermin.
+
+Notebook training memakai crop margin **1,08** dan fallback deteksi langsung → padding replicate 25% → padding dengan CLAHE. Aplikasi memakai dua margin **1,06/1,14**, serta fallback foto langsung → padding median 20% → center-crop 80% → center-crop 60%. Keduanya menghasilkan input crop 64×64 dan skema fitur V2.
+
+Konfigurasi bawaan notebook mengosongkan `EXTERNAL_TRAIN_DIR`. Isi path folder 63 foto kamera Fijri untuk memakai ketiga sumber pada laporan ini. Nama fungsi `extract_hybrid_glcm_1919` dipertahankan dari versi lama, sedangkan output V2 berisi **1.935 fitur**.
 
 ---
 
 ## 4. Hasil Grid Search Hyperparameter RBF SVM
 
-Pencarian hyperparameter dilakukan pada `X_tr` (`68.472` sampel) dan dievaluasi pada `X_val` (*strict unseen*, `5.706` sampel) untuk `C ∈ {5.0, 10.0, 25.0}` dan `gamma ∈ {'scale', 0.0006}` dengan seleksi model terbaik berdasarkan **Validation Macro F1**:
+Pencarian enam konfigurasi dilakukan pada `X_tr` (`68.472` sampel) dan dievaluasi pada `X_val` (`5.706` sampel) untuk `C ∈ {5.0, 10.0, 25.0}` dan `gamma ∈ {'scale', 0.0006}`. Model dipilih berdasarkan **macro-F1 validasi**. Setiap kandidat memakai `SVC(kernel='rbf', class_weight='balanced')`.
 
 | `C` | `gamma` | Validation Accuracy | Validation Macro F1 | Prediksi Benar / Total | Status |
 | ---: | :---: | ---: | ---: | :---: | --- |
@@ -120,13 +130,13 @@ Pencarian hyperparameter dilakukan pada `X_tr` (`68.472` sampel) dan dievaluasi 
 
 **Temuan utama grid search:**
 1. Nilai eksplisit **`gamma = 0.0006`** secara konsisten mengungguli `gamma = 'scale'` pada seluruh nilai `C` (`5.0`, `10.0`, dan `25.0`).
-2. Peningkatan regularisasi **`C`** dari `5.0` → `10.0` → `25.0` memberi kenaikan stabil pada akurasi dan macro F1 hingga puncak **`97,28%`** akurasi dan **`97,33%`** macro F1 (`155` kesalahan dari `5.706` sampel validasi).
+2. Peningkatan nilai **`C`** dari `5.0` → `10.0` → `25.0` memberi kenaikan akurasi dan macro-F1 pada konfigurasi yang diuji. Nilai terpilih mencapai **`97,28%`** akurasi dan **`97,33%`** macro-F1 (`155` kesalahan dari `5.706` sampel validasi).
 
 ---
 
 ## 5. Laporan Evaluasi Per-Huruf (`C=25.0, gamma=0.0006`)
 
-Berikut metrik klasifikasi pada himpunan validasi *strict unseen* (`5.706` sampel), dilengkapi jumlah **Support Vectors (`n_support_`)** per kelas pada model final `assets/models/svm_hog.bin.gz`:
+Berikut metrik klasifikasi pada himpunan validasi (`5.706` sampel), dilengkapi jumlah **Support Vectors (`n_support_`)** per kelas pada model final `assets/models/svm_hog.bin.gz`.
 
 | Huruf | Precision | Recall | F1-Score | Support (Val) | Support Vectors (Model Final) | Catatan Performa |
 | :---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -170,23 +180,96 @@ Berikut metrik klasifikasi pada himpunan validasi *strict unseen* (`5.706` sampe
 
 ## 6. Analisis Confusion Pasangan Huruf Kritis
 
-Notebook secara khusus memantau 10 pasangan huruf yang secara visual dan geometris paling rawan tertukar pada pose statis ASL:
+Tabel berikut merinci 10 pasangan aktual–prediksi yang dicetak pada laporan run. Hitungan berasal dari matriks validasi:
 
 | Pasangan (`Aktual -> Prediksi`) | Jumlah Salah / Total Kelas Aktual | Persentase Salah | Interpretasi |
 | :---: | :---: | ---: | --- |
-| **`N -> M`** | **16 / 248** | **6,45%** | Sumber kesalahan tunggal terbesar; posisi ibu jari terselip di antara 2 vs 3 jari sering mirip pada proyeksi 2D. |
-| **`M -> N`** | **8 / 250** | **3,20%** | Kesalahan dua arah `M <-> N` berjumlah **24 kasus** (sekitar `15,5%` dari total ~155 kesalahan validasi). |
-| **`X -> H`** | **3 / 238** | **1,26%** | Rendah; penekanan fitur sudut DIP/hook V2 berhasil mencegah telunjuk kait `X` tertarik ke `H` saat miring. |
-| **`H -> X`** | **2 / 248** | **0,81%** | Sangat rendah (`2` kasus dari `248` sampel). |
-| **`D -> X`** | **0 / 250** | **0,00%** | Terpisah sempurna. |
-| **`X -> D`** | **0 / 238** | **0,00%** | Terpisah sempurna. |
-| **`X -> S`** | **0 / 238** | **0,00%** | Terpisah sempurna. |
-| **`G -> X`** | **0 / 246** | **0,00%** | Terpisah sempurna. |
-| **`M -> S`** | **0 / 250** | **0,00%** | Kepalan `M` tidak lagi tertukar `S`. |
-| **`N -> T`** | **0 / 248** | **0,00%** | Kepalan `N` tidak lagi tertukar `T`. |
+| **`N -> M`** | **16 / 248** | **6,45%** | Jumlah kesalahan terbesar untuk satu pasangan pada matriks ini. |
+| **`M -> N`** | **8 / 250** | **3,20%** | Bersama `N -> M`, pasangan dua arah berjumlah **24 kasus**. |
+| **`X -> H`** | **3 / 238** | **1,26%** | Tiga sampel aktual X diprediksi H. |
+| **`H -> X`** | **2 / 248** | **0,81%** | Dua kasus dari 248 sampel aktual H. |
+| **`D -> X`** | **0 / 250** | **0,00%** | Nol kasus pada evaluasi ini. |
+| **`X -> D`** | **0 / 238** | **0,00%** | Nol kasus pada evaluasi ini. |
+| **`X -> S`** | **0 / 238** | **0,00%** | Nol kasus pada evaluasi ini. |
+| **`G -> X`** | **0 / 246** | **0,00%** | Nol kasus pada evaluasi ini. |
+| **`M -> S`** | **0 / 250** | **0,00%** | Nol kasus pada evaluasi ini. |
+| **`N -> T`** | **0 / 248** | **0,00%** | Nol kasus pada evaluasi ini. |
 
 > [!NOTE]
-> Tingginya kompleksitas batas keputusan pada pasangan **`M` dan `N`** juga terlihat langsung pada model final yang diekspor: **`M` (1.756 SV)** dan **`N` (1.688 SV)** menyumbang **3.444 dari 18.696 Support Vectors (18,42%)**, jauh di atas rata-rata kelas lain (`~779` SV/kelas).
+> Model final menyimpan **1.756 support vector kelas M** dan **1.688 kelas N**, berjumlah **3.444 dari 18.696 support vector (18,42%)**. Rata-rata jumlah support vector per kelas adalah 779.
+
+### 6.1 Rekonsiliasi 155 kesalahan validasi
+
+**5.551 benar dari 5.706 sampel menghasilkan akurasi 97,28% dan 155 kesalahan.** Sepuluh pasangan yang ditampilkan pada bagian 6 mencakup **29** kesalahan. Seluruh **155 kesalahan** tercatat lengkap pada confusion matrix bagian 6.2 dan tersebar dalam **62 pasangan aktual–prediksi** dengan jumlah positif.
+
+**Micro-F1 = 97,28%** karena setiap sampel memiliki tepat satu label aktual dan satu label prediksi. **Macro-F1 = 97,33%** karena F1 dihitung per kelas lalu dirata-ratakan dengan bobot yang sama untuk 24 huruf.
+
+Per kelas, `Aktual` adalah jumlah baris matriks, `Total diprediksi` adalah jumlah kolom, `Benar` adalah diagonal, dan `Salah` adalah jumlah baris dikurangi diagonal. Kolom terakhir menghitung kesalahan di luar sepuluh pasangan pilihan pada bagian 6. Sebagai contoh, `N` memiliki 248 sampel aktual, 226 benar, dan 22 salah. Sebanyak 16 diprediksi M dan enam sisanya tercatat pada pasangan lain di matriks lengkap.
+
+| Huruf | Aktual | Total diprediksi sebagai huruf ini | Benar | Salah pada huruf aktual ini | Salah di luar 10 pasangan pilihan |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 248 | 250 | 244 | 4 | 4 |
+| B | 248 | 246 | 244 | 4 | 4 |
+| C | 224 | 228 | 222 | 2 | 2 |
+| D | 250 | 259 | 246 | 4 | 4 |
+| E | 248 | 250 | 244 | 4 | 4 |
+| F | 248 | 246 | 246 | 2 | 2 |
+| G | 246 | 248 | 240 | 6 | 6 |
+| H | 248 | 251 | 242 | 6 | 4 |
+| I | 248 | 244 | 242 | 6 | 6 |
+| K | 234 | 236 | 230 | 4 | 4 |
+| L | 246 | 240 | 238 | 8 | 8 |
+| M | 250 | 264 | 238 | 12 | 4 |
+| N | 248 | 242 | 226 | 22 | 6 |
+| O | 250 | 256 | 242 | 8 | 8 |
+| P | 222 | 221 | 218 | 4 | 4 |
+| Q | 224 | 215 | 213 | 11 | 11 |
+| R | 230 | 228 | 224 | 6 | 6 |
+| S | 248 | 248 | 238 | 10 | 10 |
+| T | 222 | 222 | 218 | 4 | 4 |
+| U | 202 | 202 | 202 | 0 | 0 |
+| V | 226 | 218 | 216 | 10 | 10 |
+| W | 208 | 210 | 204 | 4 | 4 |
+| X | 238 | 234 | 226 | 12 | 9 |
+| Y | 250 | 248 | 248 | 2 | 2 |
+| **Total** | **5.706** | **5.706** | **5.551** | **155** | **126** |
+
+Seluruh 576 sel matriks lengkap memiliki hitungan pasti. Angka `0` menunjukkan nol kasus pada pasangan tersebut. Untuk menghasilkan file matriks melalui Colab, gunakan [notebook confusion matrix](../training/VALIDASI_ULANG_GLCM_V2_CONFUSION_MATRIX.ipynb) dan pilih **Run all**. Notebook mengambil ASL Alphabet dan Sign Language MNIST melalui KaggleHub serta 63 foto Fijri melalui link Drive publik. Versi notebook saat ini menyimpan `confusion_matrix.csv` dan `confusion_matrix.png` ke subfolder `validation_rerun/<timestamp>`. Arsip hasil pada bagian berikut juga memiliki prediksi per sampel dan metrik.
+
+### 6.2 Confusion matrix lengkap (15 Desember 2026)
+
+Run **`20261215T133837860073Z`** menggunakan pipeline Hybrid GLCM V2 (1.935 fitur), `SVC(kernel='rbf', C=25.0, gamma=0.0006, class_weight='balanced')`, dan seed `42`. Arsip asli hasil Colab disalin tanpa perubahan ke `docs/training/glcm_v2/validation_rerun/20261215T133837860073Z/`.
+
+| Hasil evaluasi Hybrid GLCM V2 | Nilai |
+| --- | ---: |
+| Ukuran confusion matrix | 24 × 24 (576 sel) |
+| Gambar unik validasi | 2.853 |
+| Sampel validasi (asli + cermin) | 5.706 |
+| Benar (jumlah diagonal) | 5.551 |
+| Salah (jumlah di luar diagonal) | 155 |
+| Accuracy / Micro-F1 | 97,283561% |
+| Macro-F1 | 97,325611% |
+
+Seluruh **576 sel** pada CSV hitungan cocok dengan perhitungan ulang dari `predictions.csv`. Jumlah baris dan kolom sesuai frekuensi label aktual dan prediksi. Semua **155 kesalahan** terdistribusi dalam **62 pasangan aktual–prediksi** yang bernilai bukan nol. CSV persentase juga cocok dengan hitungan per baris setelah pembulatan dua desimal.
+
+Sumber data run ini tercatat di `environment.json`: **12.000** sampel ASL Alphabet (`grassknoted/asl-alphabet`), **2.202** Sign Language MNIST (`datamunge/sign-language-mnist`, CSV train), dan **63** foto kamera Fijri. Total **14.265** gambar mentah dibagi 80:20 sebelum augmentasi: **11.412 × 6 = 68.472** sampel latih dan **2.853 × 2 = 5.706** sampel validasi. Split dilakukan per gambar dengan stratifikasi kelas, bukan per orang/sumber dataset. Versi asli dan cermin pada validasi bukan dua gambar independen.
+
+| Berkas bukti | Isi / kegunaan |
+| --- | --- |
+| [confusion_matrix.png](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.png) | Gambar matriks 24×24 dengan jumlah prediksi, siap dipakai pada slide. |
+| [confusion_matrix.csv](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.csv) | Seluruh 576 hitungan aktual–prediksi. |
+| [confusion_matrix_row_percent.png](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix_row_percent.png) | Gambar matriks persentase per kelas aktual. |
+| [confusion_matrix_row_percent.csv](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix_row_percent.csv) | Persentase per baris, dibulatkan dua desimal. |
+| [predictions.csv](training/glcm_v2/validation_rerun/20261215T133837860073Z/predictions.csv) | Label aktual, prediksi, indeks gambar mentah, dan varian asli/cermin untuk setiap sampel. |
+| [metrics.json](training/glcm_v2/validation_rerun/20261215T133837860073Z/metrics.json) | Metrik agregat dan precision, recall, F1, support per kelas. |
+| [environment.json](training/glcm_v2/validation_rerun/20261215T133837860073Z/environment.json) | Seed, hyperparameter, dimensi split, sumber dataset, jumlah deteksi, dan versi pustaka. |
+| [report.md](training/glcm_v2/validation_rerun/20261215T133837860073Z/report.md) | Laporan run, metrik per huruf, dan seluruh pasangan salah klasifikasi. |
+
+![Confusion matrix lengkap Hybrid GLCM V2](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.png)
+
+Baris menunjukkan **huruf aktual**, kolom menunjukkan **huruf prediksi**. Angka `0` berarti tidak ada sampel pada pasangan tersebut; tidak ada sel dengan jumlah yang belum diketahui. Kesalahan terbesar: **N → M (16)**, **M → N (8)**, dan **V → W (6)**.
+
+Matriks ini merupakan **hasil evaluasi Hybrid GLCM V2 yang dipakai aplikasi** pada split validasi **20%**. Model untuk evaluasi di-fit pada **80%** data dengan `C=25` dan `gamma=0.0006`. Konfigurasi terpilih kemudian digunakan untuk melatih bobot final aplikasi pada seluruh data. Judul visualnya **“Confusion Matrix Hybrid GLCM V2”**.
 
 ---
 
@@ -205,9 +288,11 @@ Hasil ekspor dari Google Colab (`/content/drive/MyDrive/LatihIsyarat_SVM_Hybrid_
 | **Gamma (`_gamma`)** | `0.0006` |
 | **Ukuran Terkompresi (`.bin.gz`)** | `105.672.784` bytes (`~100,78 MiB`) |
 | **Ukuran Payload Tak Terkompresi** | `146.443.872` bytes (`~139,66 MiB`) |
+| **SHA-256 aset aktif** | `79fc812fc34e18eba80020872bcd5108dfaee7cff56a9919ebc5ce9d1114a863` |
 
-### 7.2 Catatan Interpretasi & Pengembangan Lanjutan
+### 7.2 Cakupan hasil dan keputusan aplikasi
 
-1. **Cakupan Validasi (*Strict Unseen*)**: Akurasi **97,28%** dan Macro F1 **97,33%** diukur pada split validasi `20%` (`2.853` citra unik × 2 orientasi cermin = `5.706` sampel) yang dipisahkan sebelum augmentasi. Karena proporsi terbesar berasal dari `ASL_Alphabet` (`12.000 / 14.265` sampel mentah, `84,1%`), performa pada kondisi pencahayaan dan latar belakang ekstrem di dunia nyata tetap bergantung pada penambahan sampel kamera lapangan.
-2. **Porsi Sampel `Camera_HP` Masih Kecil**: Baru terdapat **63 foto kamera HP pribadi** (2–4 foto/huruf). Menambah variasi foto kamera depan/belakang dengan latar rumah pada folder `EXTERNAL_TRAIN_DIR` — terutama untuk pose **`M`** dan **`N`** — menjadi langkah paling efektif untuk menekan error `M <-> N` lebih jauh.
-3. **Pengaman Tambahan Saat Inferensi Aplikasi**: Di aplikasi Flutter (`SvmHogModel` & `StableSign`), skor prediksi mentah SVM masih disaring menggunakan **mirror-aware averaging (4 varian crop & cermin)**, ambang selisih skor (*margin*) **`>= 0,50`** pada mode Upload, **`>= 0,25`** pada Video Live, serta konsensus **3 dari 4** frame pada `StableSign`.
+1. Accuracy **97,28%** dan macro-F1 **97,33%** diukur pada **2.853 gambar validasi × 2 varian = 5.706 sampel**. Dataset yang digunakan telah lolos MediaPipe. Split dilakukan per gambar dengan stratifikasi kelas. Pemilihan kandidat menggunakan hasil validasi tersebut.
+2. Data mentah berisi **12.000 ASL Alphabet**, **2.202 MNIST**, dan **63 foto kamera**. ASL Alphabet menyumbang **84,1%** data mentah. Gambar asli dan cermin merupakan dua varian dari gambar yang sama.
+3. Model final di aplikasi dilatih pada seluruh **85.590 sampel** setelah augmentasi. Aplikasi menjalankan keputusan tambahan, yaitu kesepakatan pasangan dan margin **0,50 untuk Upload**, **0,25 untuk Foto Kamera dan Video**, lalu `StableSign` pada video. Video dapat menerima dua crop asli lebih awal lewat `adaptiveMirror`; jika syarat belum terpenuhi, dua crop cermin ikut dihitung.
+4. `StableSign` memerlukan minimal tiga label sama pada jendela maksimal empat hasil analisis. Label berbeda yang stabil dapat dikeluarkan berikutnya. Dua callback tanpa tangan mengosongkan jendela dan pengunci huruf. Margin SVM adalah selisih skor keputusan, sedangkan `confidence` pada hasil aplikasi bernilai `null`.
