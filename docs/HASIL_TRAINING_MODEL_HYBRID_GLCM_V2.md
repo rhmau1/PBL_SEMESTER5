@@ -188,6 +188,46 @@ Notebook secara khusus memantau 10 pasangan huruf yang secara visual dan geometr
 > [!NOTE]
 > Tingginya kompleksitas batas keputusan pada pasangan **`M` dan `N`** juga terlihat langsung pada model final yang diekspor: **`M` (1.756 SV)** dan **`N` (1.688 SV)** menyumbang **3.444 dari 18.696 Support Vectors (18,42%)**, jauh di atas rata-rata kelas lain (`~779` SV/kelas).
 
+### 6.1 Rekonsiliasi 155 kesalahan validasi
+
+**5.551 benar dari 5.706 sampel menghasilkan akurasi 97,28% dan 155 kesalahan.** Sepuluh pasangan yang dicetak Colab mencakup empat pasangan dengan kesalahan, yaitu `N → M` (16), `M → N` (8), `X → H` (3), dan `H → X` (2). Keempatnya menjelaskan **29** kesalahan. Untuk **126** sisanya, laporan tersimpan mengetahui kelas aktualnya tetapi tidak mencatat distribusi huruf prediksinya.
+
+**Micro-F1 = 97,28%** karena setiap sampel memiliki tepat satu label aktual dan satu label prediksi. **Macro-F1 = 97,33%** karena F1 dihitung per kelas lalu dirata-ratakan dengan bobot yang sama untuk 24 huruf.
+
+Per kelas, `Benar` didapat dengan mencari satu bilangan bulat yang menghasilkan recall tercatat ketika dibagi total aktual. `Total diprediksi` diperoleh dengan cara yang sama dari precision dan jumlah benar. Sebagai contoh, `N` memiliki 248 sampel aktual, 226 benar, dan 22 salah. Dari 22 kesalahan itu, 16 diprediksi `M` dan 6 sisanya tersebar di kelas yang belum tercatat.
+
+| Huruf | Aktual | Total diprediksi sebagai huruf ini | Benar | Salah pada huruf aktual ini | Salah tanpa rincian pasangan |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 248 | 250 | 244 | 4 | 4 |
+| B | 248 | 246 | 244 | 4 | 4 |
+| C | 224 | 228 | 222 | 2 | 2 |
+| D | 250 | 259 | 246 | 4 | 4 |
+| E | 248 | 250 | 244 | 4 | 4 |
+| F | 248 | 246 | 246 | 2 | 2 |
+| G | 246 | 248 | 240 | 6 | 6 |
+| H | 248 | 251 | 242 | 6 | 4 |
+| I | 248 | 244 | 242 | 6 | 6 |
+| K | 234 | 236 | 230 | 4 | 4 |
+| L | 246 | 240 | 238 | 8 | 8 |
+| M | 250 | 264 | 238 | 12 | 4 |
+| N | 248 | 242 | 226 | 22 | 6 |
+| O | 250 | 256 | 242 | 8 | 8 |
+| P | 222 | 221 | 218 | 4 | 4 |
+| Q | 224 | 215 | 213 | 11 | 11 |
+| R | 230 | 228 | 224 | 6 | 6 |
+| S | 248 | 248 | 238 | 10 | 10 |
+| T | 222 | 222 | 218 | 4 | 4 |
+| U | 202 | 202 | 202 | 0 | 0 |
+| V | 226 | 218 | 216 | 10 | 10 |
+| W | 208 | 210 | 204 | 4 | 4 |
+| X | 238 | 234 | 226 | 12 | 9 |
+| Y | 250 | 248 | 248 | 2 | 2 |
+| **Total** | **5.706** | **5.706** | **5.551** | **155** | **126** |
+
+Pada matriks historis, angka `0` berarti jumlah untuk pasangan itu diketahui nol. Tanda `–` berarti pasangan tersebut belum bisa dipastikan dari arsip. Matriks historis lengkap memerlukan `cm` atau `y_val` dan `best_pred` dari run awal. Model Flutter telah dilatih ulang memakai data validasi untuk model produksi.
+
+Untuk mendapatkan matriks lengkap dari run baru, buka [notebook validasi ulang](../training/VALIDASI_ULANG_GLCM_V2_CONFUSION_MATRIX.ipynb) di Colab. Hubungkan Drive yang menyimpan folder asli `EXTERNAL TRAIN FIJRI` yang berisi 63 foto, lalu jalankan semua sel. Notebook menyimpan `predictions.csv`, `confusion_matrix.csv`, `confusion_matrix.png`, `metrics.json`, `environment.json`, dan `report.md` di `LatihIsyarat_SVM_Hybrid_GLCM_V2_1935/validation_rerun/` dalam subfolder berstempel waktu.
+
 ---
 
 ## 7. Spesifikasi Artefak Ekspor & Batasan Evaluasi
