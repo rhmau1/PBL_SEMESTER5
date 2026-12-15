@@ -116,6 +116,38 @@ void main() {
       );
       expect(progress.nextBadge?.id, 'impossible');
     });
+
+    test('calculates totalXp and per-session XP incrementally', () {
+      // Ordered newest-first just like SQLite / HistoryNotifier
+      final items = [
+        HistoryItem.fromDetection(
+          gesture: 'BC',
+          confidence: 0.9,
+          source: 'video',
+        ),
+        HistoryItem.fromDetection(
+          gesture: 'A',
+          confidence: 0.9,
+          source: 'video',
+        ),
+        HistoryItem.fromDetection(
+          gesture: 'AB',
+          confidence: 0.9,
+          source: 'video',
+        ),
+      ];
+
+      final progress = GamificationProgress.fromHistory(items);
+      // 3 sessions * 20 + 3 unique letters (A, B, C) * 20 = 120 XP
+      expect(progress.totalXp, 120);
+      // Oldest 'AB': 20 + 2*20 = 60 XP
+      // Middle 'A': 20 + 0*20 = 20 XP (A already learned)
+      // Newest 'BC': 20 + 1*20 = 40 XP (B already learned, C is new)
+      expect(progress.recentHistoryXp, [40, 20, 60]);
+      expect(progress.xpForRecentHistoryAt(0), 40);
+      expect(progress.xpForRecentHistoryAt(1), 20);
+      expect(progress.xpForRecentHistoryAt(2), 60);
+    });
   });
 
   group('BadgesPage UI Tests', () {
@@ -329,6 +361,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('6 huruf baru dipelajari'), findsOneWidget);
+      expect(find.text('+140 XP didapatkan!'), findsOneWidget);
       final wrap = find.byType(Wrap);
       expect(wrap, findsOneWidget);
       final chipLetters = tester
@@ -375,6 +408,93 @@ void main() {
       expect(find.text('M'), findsNothing);
       expect(find.text('N'), findsNothing);
       expect(find.text('O'), findsNothing);
+    });
+
+    testWidgets('session completion sheet calculates dynamic XP for new and repeated letters', (
+      tester,
+    ) async {
+      // Saved history has prior 'A' and current session 'AB' (newest first).
+      final items = [
+        HistoryItem.fromDetection(
+          gesture: 'AB',
+          confidence: null,
+          source: 'video',
+        ),
+        HistoryItem.fromDetection(
+          gesture: 'A',
+          confidence: null,
+          source: 'video',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            historyStoreProvider.overrideWithValue(_FakeHistoryStore(items)),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SessionCompleteSheet(
+                displayedPredictions: ['A', 'B'],
+                target: '',
+                validationCorrect: 0,
+                validationTotal: 0,
+                validationAccuracy: 0,
+                sessionSaved: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Current session 'AB' adds 1 session (20) + 1 new letter 'B' (20) = 40 XP.
+      expect(find.text('+40 XP didapatkan!'), findsOneWidget);
+      expect(find.text('Total 80 XP · Target harianmu tercapai.'), findsOneWidget);
+      expect(
+        find.text('Kemajuan alfabet: 1 → 2 huruf · 8% selesai'),
+        findsOneWidget,
+      );
+
+      // Repeated letter session with no new letters -> 20 XP only.
+      final repeatedItems = [
+        HistoryItem.fromDetection(
+          gesture: 'A',
+          confidence: null,
+          source: 'video',
+        ),
+        HistoryItem.fromDetection(
+          gesture: 'A',
+          confidence: null,
+          source: 'video',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            historyStoreProvider.overrideWithValue(
+              _FakeHistoryStore(repeatedItems),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SessionCompleteSheet(
+                displayedPredictions: ['A'],
+                target: '',
+                validationCorrect: 0,
+                validationTotal: 0,
+                validationAccuracy: 0,
+                sessionSaved: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('+20 XP didapatkan!'), findsOneWidget);
+      expect(find.text('Total 60 XP · Target harianmu tercapai.'), findsOneWidget);
     });
   });
 
@@ -429,6 +549,53 @@ void main() {
       await tester.tap(find.textContaining('Lihat semua'));
       await tester.pumpAndSettle();
       expect(find.byType(BadgesPage), findsOneWidget);
+    });
+
+    testWidgets('renders dynamic per-session XP matching (sessions*20 + letters*20)', (
+      tester,
+    ) async {
+      final items = [
+        HistoryItem.fromDetection(
+          gesture: 'A',
+          confidence: 0.9,
+          source: 'video',
+        ),
+        HistoryItem.fromDetection(
+          gesture: 'BC',
+          confidence: 0.9,
+          source: 'video',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            historyStoreProvider.overrideWithValue(_FakeHistoryStore(items)),
+          ],
+          child: const MaterialApp(
+            home: LearningProgressPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 2 sessions (40) + 3 unique letters A,B,C (60) = 100 XP total
+      expect(find.text('100 XP · 2 sesi'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Sesi Terakhir'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.scrollUntilVisible(
+        find.text('+60 XP'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      // Newer 'A' earns 20 + 20 = +40 XP; older 'BC' earns 20 + 40 = +60 XP.
+      expect(find.text('+40 XP'), findsOneWidget);
+      expect(find.text('+60 XP'), findsOneWidget);
     });
   });
 

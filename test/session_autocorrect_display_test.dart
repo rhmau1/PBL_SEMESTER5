@@ -95,6 +95,7 @@ void main() {
           widget.text.toPlainText(includeSemanticsLabels: false) == text,
     );
     expect(renderedText('Session Complete'), findsOneWidget);
+    expect(renderedText('+120 XP earned!'), findsOneWidget);
     expect(renderedText('5 new letters learned'), findsOneWidget);
     expect(renderedText('Letter practice session complete'), findsOneWidget);
   });

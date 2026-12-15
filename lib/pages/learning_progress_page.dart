@@ -497,74 +497,79 @@ class LearningProgressPage extends ConsumerWidget {
                       ),
                     )
                   else
-                    ...progress.recentHistory.map((item) {
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: border),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: paleBlue,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Icon(
-                                Icons.menu_book_rounded,
-                                color: blue,
-                                size: 20,
-                              ),
+                    for (var i = 0; i < progress.recentHistory.length; i++)
+                      Builder(
+                        builder: (context) {
+                          final item = progress.recentHistory[i];
+                          final sessionXp = progress.xpForRecentHistoryAt(i);
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: border),
                             ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Huruf ${item.gesture}',
-                                    style: TextStyle(
-                                      color: ink,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: paleBlue,
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '${item.date} · ${item.time}',
-                                    style: TextStyle(
-                                      color: muted,
-                                      fontSize: 11.5,
-                                    ),
+                                  child: Icon(
+                                    Icons.menu_book_rounded,
+                                    color: blue,
+                                    size: 20,
                                   ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: paleBlue,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '+60 XP',
-                                style: TextStyle(
-                                  color: blue,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
                                 ),
-                              ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Huruf ${item.gesture}',
+                                        style: TextStyle(
+                                          color: ink,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '${item.date} · ${item.time}',
+                                        style: TextStyle(
+                                          color: muted,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: paleBlue,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    '+$sessionXp XP',
+                                    style: TextStyle(
+                                      color: blue,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                    }),
+                          );
+                        },
+                      ),
                 ],
               ),
             ),

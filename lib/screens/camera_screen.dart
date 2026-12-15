@@ -872,9 +872,10 @@ class _CameraScreenState extends State<CameraScreen>
         _savedVideoPath = videoPath;
       });
     }
+    var savedToHistory = false;
     try {
-      if (sequence.isNotEmpty) {
-        await widget.onResultSaved?.call(
+      if (sequence.isNotEmpty && widget.onResultSaved != null) {
+        await widget.onResultSaved!(
           HistoryItem.fromDetection(
             gesture: sequence,
             confidence: null,
@@ -883,6 +884,7 @@ class _CameraScreenState extends State<CameraScreen>
             videoPath: videoPath,
           ),
         );
+        savedToHistory = true;
       }
     } catch (error) {
       _showMessage('Hasil tampil, tetapi gagal disimpan ke riwayat: $error');
@@ -896,7 +898,7 @@ class _CameraScreenState extends State<CameraScreen>
           ? sequence.isNotEmpty
           : _validationPredictions.isNotEmpty;
       if (hasDetections) {
-        await _showSessionResult();
+        await _showSessionResult(sessionSaved: savedToHistory);
       } else {
         _showMessage('Belum ada huruf yang terdeteksi pada sesi ini.');
       }
@@ -1021,7 +1023,7 @@ class _CameraScreenState extends State<CameraScreen>
     return destination;
   }
 
-  Future<void> _showSessionResult() {
+  Future<void> _showSessionResult({bool sessionSaved = false}) {
     final target = _selectedTarget;
     final displayedPredictions = target.isEmpty
         ? _sessionLetters
@@ -1056,6 +1058,7 @@ class _CameraScreenState extends State<CameraScreen>
         validationAccuracy: validationAccuracy,
         savedVideoPath: _savedVideoPath,
         autocorrectFuture: autocorrectFuture,
+        sessionSaved: sessionSaved,
         onContinue: () {
           if (mounted) {
             _resetRecognitionState();
