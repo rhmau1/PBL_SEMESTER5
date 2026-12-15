@@ -1,0 +1,344 @@
+{
+  "scope": "validation_rerun",
+  "seed": 42,
+  "C": 25.0,
+  "gamma": 0.0006,
+  "python": "3.13.18",
+  "train_shape": [
+    68472,
+    1935
+  ],
+  "validation_shape": [
+    5706,
+    1935
+  ],
+  "raw_samples_per_class": {
+    "A": 622,
+    "B": 622,
+    "C": 559,
+    "D": 623,
+    "E": 622,
+    "F": 622,
+    "G": 615,
+    "H": 621,
+    "I": 622,
+    "K": 584,
+    "L": 613,
+    "M": 623,
+    "N": 622,
+    "O": 622,
+    "P": 556,
+    "Q": 560,
+    "R": 574,
+    "S": 618,
+    "T": 557,
+    "U": 507,
+    "V": 563,
+    "W": 518,
+    "X": 597,
+    "Y": 623
+  },
+  "dataset_sources": {
+    "asl_alphabet_kaggle_slug": "grassknoted/asl-alphabet",
+    "sign_language_mnist_kaggle_slug": "datamunge/sign-language-mnist",
+    "camera_hp_drive_folder_url": "https://drive.google.com/drive/folders/1vmExj5M-DXXhLHRwkiEyGjRqCwhDi-UE"
+  },
+  "detection_counts": {
+    "ASL_Alphabet/A": {
+      "detected": 500,
+      "scanned": 633
+    },
+    "ASL_Alphabet/B": {
+      "detected": 500,
+      "scanned": 648
+    },
+    "ASL_Alphabet/C": {
+      "detected": 500,
+      "scanned": 576
+    },
+    "ASL_Alphabet/D": {
+      "detected": 500,
+      "scanned": 563
+    },
+    "ASL_Alphabet/E": {
+      "detected": 500,
+      "scanned": 628
+    },
+    "ASL_Alphabet/F": {
+      "detected": 500,
+      "scanned": 503
+    },
+    "ASL_Alphabet/G": {
+      "detected": 500,
+      "scanned": 531
+    },
+    "ASL_Alphabet/H": {
+      "detected": 500,
+      "scanned": 565
+    },
+    "ASL_Alphabet/I": {
+      "detected": 500,
+      "scanned": 589
+    },
+    "ASL_Alphabet/K": {
+      "detected": 500,
+      "scanned": 530
+    },
+    "ASL_Alphabet/L": {
+      "detected": 500,
+      "scanned": 541
+    },
+    "ASL_Alphabet/M": {
+      "detected": 500,
+      "scanned": 665
+    },
+    "ASL_Alphabet/N": {
+      "detected": 500,
+      "scanned": 849
+    },
+    "ASL_Alphabet/O": {
+      "detected": 500,
+      "scanned": 591
+    },
+    "ASL_Alphabet/P": {
+      "detected": 500,
+      "scanned": 638
+    },
+    "ASL_Alphabet/Q": {
+      "detected": 500,
+      "scanned": 622
+    },
+    "ASL_Alphabet/R": {
+      "detected": 500,
+      "scanned": 541
+    },
+    "ASL_Alphabet/S": {
+      "detected": 500,
+      "scanned": 532
+    },
+    "ASL_Alphabet/T": {
+      "detected": 500,
+      "scanned": 592
+    },
+    "ASL_Alphabet/U": {
+      "detected": 500,
+      "scanned": 553
+    },
+    "ASL_Alphabet/V": {
+      "detected": 500,
+      "scanned": 536
+    },
+    "ASL_Alphabet/W": {
+      "detected": 500,
+      "scanned": 554
+    },
+    "ASL_Alphabet/X": {
+      "detected": 500,
+      "scanned": 597
+    },
+    "ASL_Alphabet/Y": {
+      "detected": 500,
+      "scanned": 560
+    },
+    "Sign_MNIST_Upright/A": {
+      "detected": 120,
+      "scanned": 273
+    },
+    "Sign_MNIST_Upright/B": {
+      "detected": 120,
+      "scanned": 433
+    },
+    "Sign_MNIST_Upright/C": {
+      "detected": 56,
+      "scanned": 1144
+    },
+    "Sign_MNIST_Upright/D": {
+      "detected": 120,
+      "scanned": 446
+    },
+    "Sign_MNIST_Upright/E": {
+      "detected": 120,
+      "scanned": 522
+    },
+    "Sign_MNIST_Upright/F": {
+      "detected": 120,
+      "scanned": 683
+    },
+    "Sign_MNIST_Upright/G": {
+      "detected": 112,
+      "scanned": 1090
+    },
+    "Sign_MNIST_Upright/H": {
+      "detected": 119,
+      "scanned": 1013
+    },
+    "Sign_MNIST_Upright/I": {
+      "detected": 120,
+      "scanned": 265
+    },
+    "Sign_MNIST_Upright/K": {
+      "detected": 81,
+      "scanned": 1114
+    },
+    "Sign_MNIST_Upright/L": {
+      "detected": 110,
+      "scanned": 1241
+    },
+    "Sign_MNIST_Upright/M": {
+      "detected": 120,
+      "scanned": 928
+    },
+    "Sign_MNIST_Upright/N": {
+      "detected": 120,
+      "scanned": 851
+    },
+    "Sign_MNIST_Upright/O": {
+      "detected": 120,
+      "scanned": 916
+    },
+    "Sign_MNIST_Upright/P": {
+      "detected": 53,
+      "scanned": 1088
+    },
+    "Sign_MNIST_Upright/Q": {
+      "detected": 57,
+      "scanned": 1279
+    },
+    "Sign_MNIST_Upright/R": {
+      "detected": 71,
+      "scanned": 1294
+    },
+    "Sign_MNIST_Upright/S": {
+      "detected": 115,
+      "scanned": 1199
+    },
+    "Sign_MNIST_Upright/T": {
+      "detected": 53,
+      "scanned": 1186
+    },
+    "Sign_MNIST_Upright/U": {
+      "detected": 5,
+      "scanned": 1161
+    },
+    "Sign_MNIST_Upright/V": {
+      "detected": 61,
+      "scanned": 1082
+    },
+    "Sign_MNIST_Upright/W": {
+      "detected": 16,
+      "scanned": 1225
+    },
+    "Sign_MNIST_Upright/X": {
+      "detected": 93,
+      "scanned": 1164
+    },
+    "Sign_MNIST_Upright/Y": {
+      "detected": 120,
+      "scanned": 429
+    },
+    "Camera_HP/A": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/B": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/C": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/D": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/E": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/F": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/G": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/H": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/I": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/K": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/L": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/M": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/N": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/O": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/P": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/Q": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/R": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/S": {
+      "detected": 3,
+      "scanned": 3
+    },
+    "Camera_HP/T": {
+      "detected": 4,
+      "scanned": 4
+    },
+    "Camera_HP/U": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/V": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/W": {
+      "detected": 2,
+      "scanned": 2
+    },
+    "Camera_HP/X": {
+      "detected": 4,
+      "scanned": 4
+    },
+    "Camera_HP/Y": {
+      "detected": 3,
+      "scanned": 3
+    }
+  },
+  "packages": {
+    "numpy": "2.4.6",
+    "scikit-learn": "1.6.1",
+    "scikit-image": "0.25.2",
+    "opencv-python": "5.1.0.95",
+    "mediapipe": "1.4.0",
+    "kagglehub": "0.4.3"
+  }
+}

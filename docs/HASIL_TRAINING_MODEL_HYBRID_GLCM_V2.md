@@ -6,6 +6,7 @@ Dokumen ini merangkum hasil pelatihan dan evaluasi model klasifikasi **24 huruf 
 - **Salinan Notebook di Repositori**: [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](../training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb)
 - **Artefak Model Bundled**: [`assets/models/svm_hog.bin.gz`](../assets/models/svm_hog.bin.gz) (format `SHG1`, dikelola via Git LFS)
 - **Arsitektur Pipeline Terkait**: [`docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md`](ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md)
+- **Bukti validasi ulang lengkap (15 Desember 2026)**: [Confusion matrix 24×24 dan hasil run](#62-bukti-validasi-ulang-lengkap-15-desember-2026).
 
 ---
 
@@ -226,7 +227,42 @@ Per kelas, `Benar` didapat dengan mencari satu bilangan bulat yang menghasilkan 
 
 Pada matriks historis, angka `0` berarti jumlah untuk pasangan itu diketahui nol. Tanda `–` berarti pasangan tersebut belum bisa dipastikan dari arsip. Matriks historis lengkap memerlukan `cm` atau `y_val` dan `best_pred` dari run awal. Model Flutter telah dilatih ulang memakai data validasi untuk model produksi.
 
-Untuk mendapatkan matriks lengkap dari run baru, buka [notebook validasi ulang](../training/VALIDASI_ULANG_GLCM_V2_CONFUSION_MATRIX.ipynb) di Colab. Hubungkan Drive yang menyimpan folder asli `EXTERNAL TRAIN FIJRI` yang berisi 63 foto, lalu jalankan semua sel. Notebook menyimpan `predictions.csv`, `confusion_matrix.csv`, `confusion_matrix.png`, `metrics.json`, `environment.json`, dan `report.md` di `LatihIsyarat_SVM_Hybrid_GLCM_V2_1935/validation_rerun/` dalam subfolder berstempel waktu.
+Matriks lengkap dari validasi ulang sudah tersedia pada bagian 6.2. Untuk menjalankan ulang, buka [notebook validasi ulang](../training/VALIDASI_ULANG_GLCM_V2_CONFUSION_MATRIX.ipynb) di Colab dan pilih **Run all**. Notebook mengunduh ASL Alphabet dan Sign Language MNIST melalui KaggleHub serta 63 foto Fijri melalui link Drive publik. Versi notebook terbaru menyimpan hanya `confusion_matrix.csv` dan `confusion_matrix.png` ke subfolder `validation_rerun/<timestamp>`; arsip run di bawah berasal dari versi sebelumnya yang juga menyimpan bukti prediksi dan metrik.
+
+### 6.2 Bukti validasi ulang lengkap (15 Desember 2026)
+
+Run **`20261215T133837860073Z`** menggunakan pipeline Hybrid GLCM V2 (1.935 fitur), `SVC(kernel='rbf', C=25.0, gamma=0.0006, class_weight='balanced')`, dan seed `42`. Arsip asli hasil Colab disalin tanpa perubahan ke `docs/training/glcm_v2/validation_rerun/20261215T133837860073Z/`.
+
+| Hasil yang dihitung ulang dari file prediksi | Nilai |
+| --- | ---: |
+| Ukuran confusion matrix | 24 × 24 (576 sel) |
+| Gambar unik validasi | 2.853 |
+| Sampel validasi (asli + cermin) | 5.706 |
+| Benar (jumlah diagonal) | 5.551 |
+| Salah (jumlah di luar diagonal) | 155 |
+| Accuracy / Micro-F1 | 97,283561% |
+| Macro-F1 | 97,325611% |
+
+Seluruh **576 sel** pada CSV hitungan cocok dengan perhitungan ulang dari `predictions.csv`. Jumlah baris dan kolom sesuai frekuensi label aktual dan prediksi. Semua **155 kesalahan** terdistribusi dalam **62 pasangan aktual–prediksi** yang bernilai bukan nol. CSV persentase juga cocok dengan hitungan per baris setelah pembulatan dua desimal.
+
+Sumber data run ini tercatat di `environment.json`: **12.000** sampel ASL Alphabet (`grassknoted/asl-alphabet`), **2.202** Sign Language MNIST (`datamunge/sign-language-mnist`, CSV train), dan **63** foto kamera Fijri. Total **14.265** gambar mentah dibagi 80:20 sebelum augmentasi: **11.412 × 6 = 68.472** sampel latih dan **2.853 × 2 = 5.706** sampel validasi. Split dilakukan per gambar dengan stratifikasi kelas, bukan per orang/sumber dataset. Versi asli dan cermin pada validasi bukan dua gambar independen.
+
+| Berkas bukti | Isi / kegunaan |
+| --- | --- |
+| [confusion_matrix.png](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.png) | Gambar matriks 24×24 dengan jumlah prediksi, siap dipakai pada slide. |
+| [confusion_matrix.csv](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.csv) | Seluruh 576 hitungan aktual–prediksi. |
+| [confusion_matrix_row_percent.png](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix_row_percent.png) | Gambar matriks persentase per kelas aktual. |
+| [confusion_matrix_row_percent.csv](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix_row_percent.csv) | Persentase per baris, dibulatkan dua desimal. |
+| [predictions.csv](training/glcm_v2/validation_rerun/20261215T133837860073Z/predictions.csv) | Label aktual, prediksi, indeks gambar mentah, dan varian asli/cermin untuk setiap sampel. |
+| [metrics.json](training/glcm_v2/validation_rerun/20261215T133837860073Z/metrics.json) | Metrik agregat dan precision, recall, F1, support per kelas. |
+| [environment.json](training/glcm_v2/validation_rerun/20261215T133837860073Z/environment.json) | Seed, hyperparameter, dimensi split, sumber dataset, jumlah deteksi, dan versi pustaka. |
+| [report.md](training/glcm_v2/validation_rerun/20261215T133837860073Z/report.md) | Laporan run, metrik per huruf, dan seluruh pasangan salah klasifikasi. |
+
+![Confusion matrix lengkap validasi ulang Hybrid GLCM V2](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.png)
+
+Baris menunjukkan **huruf aktual**, kolom menunjukkan **huruf prediksi**. Angka `0` berarti tidak ada sampel pada pasangan tersebut; tidak ada sel dengan jumlah yang belum diketahui. Kesalahan terbesar: **N → M (16)**, **M → N (8)**, dan **V → W (6)**.
+
+**Batas interpretasi:** ini bukti validasi ulang pipeline dengan parameter training yang sama. Meskipun metrik agregatnya sama dengan laporan historis, data ini tidak membuktikan setiap sel identik dengan run lama. Run ini melatih model validasi pada split 80%; bobot model produksi dilatih ulang menggunakan seluruh data. Oleh karena itu, beri judul visual **“Confusion Matrix Validasi Ulang Hybrid GLCM V2”**, bukan pengujian independen bobot produksi atau official test Kaggle.
 
 ---
 
