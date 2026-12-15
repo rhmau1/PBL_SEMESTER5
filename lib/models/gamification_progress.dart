@@ -2,11 +2,18 @@ import 'badge_item.dart';
 import 'history_item.dart';
 
 class GamificationProgress {
+  static const int sessionXpBonus = 20;
+  static const int uniqueLetterXpBonus = 20;
+
+  static int calculateSessionXp({required int newUniqueLettersCount}) =>
+      sessionXpBonus + (newUniqueLettersCount * uniqueLetterXpBonus);
+
   final int totalAttempts;
   final Set<String> practicedLetters;
   final int streakDays;
   final int totalXp;
   final List<HistoryItem> recentHistory;
+  final List<int> recentHistoryXp;
   final List<String> practicedDates;
 
   const GamificationProgress({
@@ -15,6 +22,7 @@ class GamificationProgress {
     required this.streakDays,
     required this.totalXp,
     required this.recentHistory,
+    this.recentHistoryXp = const [],
     required this.practicedDates,
   });
 
@@ -24,7 +32,26 @@ class GamificationProgress {
         streakDays = 0,
         totalXp = 0,
         recentHistory = const [],
+        recentHistoryXp = const [],
         practicedDates = const [];
+
+  /// Returns XP earned by the recent session at [index] under
+  /// `(sessions * 20) + (uniqueLetters * 20)`.
+  int xpForRecentHistoryAt(int index) {
+    if (index >= 0 && index < recentHistoryXp.length) {
+      return recentHistoryXp[index];
+    }
+    if (index < 0 || index >= recentHistory.length) return 0;
+    final supportedSet = supportedAlphabet.toSet();
+    final itemLetters = <String>{};
+    for (final char in recentHistory[index].gesture.split('')) {
+      final upper = char.toUpperCase();
+      if (supportedSet.contains(upper)) {
+        itemLetters.add(upper);
+      }
+    }
+    return calculateSessionXp(newUniqueLettersCount: itemLetters.length);
+  }
 
   List<BadgeItem> get unlockedBadges =>
       BadgeItem.allBadges.where((b) => b.isUnlocked(this)).toList();
@@ -83,14 +110,22 @@ class GamificationProgress {
 
     final letters = <String>{};
     final supportedSet = supportedAlphabet.toSet();
+    final historyXp = List<int>.filled(history.length, 0);
 
-    for (final item in history) {
+    // Process oldest-to-newest so each session gets XP only for letters
+    // newly learned in that session, matching (sessions * 20) + (letters * 20).
+    for (var i = history.length - 1; i >= 0; i--) {
+      final item = history[i];
+      var newLettersForItem = 0;
       for (final char in item.gesture.split('')) {
         final upper = char.toUpperCase();
-        if (supportedSet.contains(upper)) {
-          letters.add(upper);
+        if (supportedSet.contains(upper) && letters.add(upper)) {
+          newLettersForItem++;
         }
       }
+      historyXp[i] = calculateSessionXp(
+        newUniqueLettersCount: newLettersForItem,
+      );
     }
 
     // Extract unique dates sorted descending
@@ -103,7 +138,9 @@ class GamificationProgress {
     final sortedDates = rawDates.toList()..sort((a, b) => b.compareTo(a));
 
     final streak = _calculateStreak(sortedDates);
-    final xp = (history.length * 20) + (letters.length * 20);
+    final xp =
+        (history.length * sessionXpBonus) +
+        (letters.length * uniqueLetterXpBonus);
 
     return GamificationProgress(
       totalAttempts: history.length,
@@ -111,6 +148,7 @@ class GamificationProgress {
       streakDays: streak,
       totalXp: xp,
       recentHistory: history.take(5).toList(),
+      recentHistoryXp: historyXp.take(5).toList(),
       practicedDates: sortedDates,
     );
   }

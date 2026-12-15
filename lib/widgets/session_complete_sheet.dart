@@ -21,6 +21,7 @@ class SessionCompleteSheet extends ConsumerStatefulWidget {
     required this.validationAccuracy,
     this.savedVideoPath,
     this.autocorrectFuture,
+    this.sessionSaved = false,
     this.onContinue,
     this.onViewProgress,
   });
@@ -32,6 +33,7 @@ class SessionCompleteSheet extends ConsumerStatefulWidget {
   final double validationAccuracy;
   final String? savedVideoPath;
   final Future<AutocorrectResult>? autocorrectFuture;
+  final bool sessionSaved;
   final VoidCallback? onContinue;
   final VoidCallback? onViewProgress;
 
@@ -72,14 +74,37 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
     final learnedSessionCount = sessionUniqueLetters.length;
     final hasDetections = lettersToShow.isNotEmpty;
 
+    final sessionIncludedInProgress =
+        widget.sessionSaved &&
+        progress.recentHistory.isNotEmpty &&
+        progress.recentHistory.first.source == 'video' &&
+        progress.recentHistory.first.gesture ==
+            widget.displayedPredictions.join();
+
+    final sessionXp = !hasDetections
+        ? 0
+        : sessionIncludedInProgress
+        ? progress.xpForRecentHistoryAt(0)
+        : GamificationProgress.calculateSessionXp(
+            newUniqueLettersCount: sessionUniqueLetters
+                .where((l) => !progress.practicedLetters.contains(l))
+                .length,
+          );
+
     // Letter progress text based on 24 letters
     final currentTotalLearned = progress.practicedLetters.length;
     final displayTotalLearned =
         currentTotalLearned > 0 ? currentTotalLearned : learnedSessionCount;
-    final prevLettersCount = (displayTotalLearned - learnedSessionCount).clamp(
-      0,
-      24,
-    );
+    final newSessionLettersCount = sessionIncludedInProgress
+        ? ((sessionXp - GamificationProgress.sessionXpBonus) ~/
+                  GamificationProgress.uniqueLetterXpBonus)
+              .clamp(0, 24)
+        : sessionUniqueLetters
+              .where((l) => !progress.practicedLetters.contains(l))
+              .length;
+    final prevLettersCount = sessionIncludedInProgress
+        ? (displayTotalLearned - newSessionLettersCount).clamp(0, 24)
+        : currentTotalLearned;
     final progressPercentage = progress.percentageLetters > 0
         ? progress.percentageLetters
         : ((learnedSessionCount / 24) * 100).round();
@@ -208,7 +233,9 @@ class _SessionCompleteSheetState extends ConsumerState<SessionCompleteSheet> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    hasDetections ? '+60 XP didapatkan!' : '0 XP didapatkan',
+                    hasDetections
+                        ? '+$sessionXp XP didapatkan!'
+                        : '0 XP didapatkan',
                     style: TextStyle(
                       color: isDarkMode ? colors.onPrimaryContainer : _blue,
                       fontSize: 14.5,
