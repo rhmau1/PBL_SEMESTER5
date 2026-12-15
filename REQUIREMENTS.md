@@ -78,7 +78,7 @@ Aplikasi dan sebagian test model memuat aset terkompresi gzip pada [`assets/mode
 
 0. Jika meng-clone dari GitHub, pastikan `git-lfs` terpasang lalu jalankan `git lfs install && git lfs pull`.
 1. Atau latih ulang mandiri: buka [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb) di Google Colab.
-2. Jalankan seluruh sel training untuk mengekspor berkas `svm_hog.bin.gz` (skema V2 **1.935 fitur** atau kompatibel V1 **1.919 fitur**).
+2. Isi `EXTERNAL_TRAIN_DIR` dengan folder 63 foto kamera Fijri bila ingin menggunakan ketiga sumber data pada laporan V2. Konfigurasi bawaan notebook mengosongkan path ini. Jalankan seluruh sel training untuk mengekspor `svm_hog.bin.gz` dengan skema V2 **1.935 fitur**. Rincian dataset dan split tersedia di [laporan training V2](docs/HASIL_TRAINING_MODEL_HYBRID_GLCM_V2.md).
 3. Salin hasil ekspor ke `assets/models/svm_hog.bin.gz` pada root repositori.
 
 ---
@@ -114,7 +114,7 @@ flutter test test/svm_hog_model_test.dart test/svm_hog_input_test.dart test/phot
 ```
 
 Ringkasan cakupan suite test yang tersedia di folder [`test/`](test/):
-- **Pipeline ML & Input**: `svm_hog_model_test.dart` (verifikasi 1.919 & 1.935 V2, invarian cermin, `X` vs `H`), `svm_hog_input_test.dart` (rotasi luma box-averaged, crop 64×64, grayscale transfer, `maskHandEnvelope64`), `photo_prediction_regression_test.dart` (`remapSensorLandmarks`, unmapping padding/center-crop, retry 3 tahap MediaPipe), `stable_sign_test.dart`.
+- **Pipeline ML & Input** mencakup `svm_hog_model_test.dart`, `svm_hog_input_test.dart`, `photo_prediction_regression_test.dart`, dan `stable_sign_test.dart`. Suite ini memeriksa fitur V1/V2, crop, grayscale, remap orientasi, pemetaan koordinat padding/center-crop, dan stabilisasi prediksi. Alur foto aktif mencoba deteksi langsung, padding 20%, center-crop 80%, kemudian center-crop 60%.
 - **Kamera & Preview**: `camera_preview_size_test.dart`, `camera_preview_layout_test.dart`, `camera_native_preview_layout_test.dart`, `camera_modes_test.dart` (termasuk auto-scroll horizontal `LiveResultCard` dan kelengkapan huruf di sheet hasil).
 - **UI, Tema, Riwayat & Backend**: `widget_test.dart` (termasuk dark/light mode & modal Kamus), `upload_screen_test.dart`, `session_autocorrect_display_test.dart`, `history_item_test.dart`, `history_page_test.dart`, `history_provider_test.dart`, `frontend_backend_boundary_test.dart`, `gamification_test.dart`, `guide_page_test.dart`, `onboarding_screen_test.dart`, `splash_screen_test.dart`, `snack_bar_width_test.dart`.
 
