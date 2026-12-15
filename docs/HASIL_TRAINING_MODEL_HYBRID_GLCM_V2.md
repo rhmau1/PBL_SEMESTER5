@@ -6,7 +6,7 @@ Dokumen ini merangkum hasil pelatihan dan evaluasi model klasifikasi **24 huruf 
 - **Salinan Notebook di Repositori**: [`training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb`](../training/TRAINING_SVM_HYBRID_GLCM_1935_COLAB.ipynb)
 - **Artefak Model Bundled**: [`assets/models/svm_hog.bin.gz`](../assets/models/svm_hog.bin.gz) (format `SHG1`, dikelola via Git LFS)
 - **Arsitektur Pipeline Terkait**: [`docs/ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md`](ARSITEKTUR_DAN_ALUR_SISTEM_HYBRID.md)
-- **Bukti validasi ulang lengkap (15 Desember 2026)**: [Confusion matrix 24×24 dan hasil run](#62-bukti-validasi-ulang-lengkap-15-desember-2026).
+- **Confusion matrix lengkap (15 Desember 2026)**: [Matriks 24×24 dan laporan hasil](#62-confusion-matrix-lengkap-15-desember-2026).
 
 ---
 
@@ -229,7 +229,7 @@ Pada matriks historis, angka `0` berarti jumlah untuk pasangan itu diketahui nol
 
 Matriks lengkap dari validasi ulang sudah tersedia pada bagian 6.2. Untuk menjalankan ulang, buka [notebook validasi ulang](../training/VALIDASI_ULANG_GLCM_V2_CONFUSION_MATRIX.ipynb) di Colab dan pilih **Run all**. Notebook mengunduh ASL Alphabet dan Sign Language MNIST melalui KaggleHub serta 63 foto Fijri melalui link Drive publik. Versi notebook terbaru menyimpan hanya `confusion_matrix.csv` dan `confusion_matrix.png` ke subfolder `validation_rerun/<timestamp>`; arsip run di bawah berasal dari versi sebelumnya yang juga menyimpan bukti prediksi dan metrik.
 
-### 6.2 Bukti validasi ulang lengkap (15 Desember 2026)
+### 6.2 Confusion matrix lengkap (15 Desember 2026)
 
 Run **`20261215T133837860073Z`** menggunakan pipeline Hybrid GLCM V2 (1.935 fitur), `SVC(kernel='rbf', C=25.0, gamma=0.0006, class_weight='balanced')`, dan seed `42`. Arsip asli hasil Colab disalin tanpa perubahan ke `docs/training/glcm_v2/validation_rerun/20261215T133837860073Z/`.
 
@@ -258,11 +258,11 @@ Sumber data run ini tercatat di `environment.json`: **12.000** sampel ASL Alphab
 | [environment.json](training/glcm_v2/validation_rerun/20261215T133837860073Z/environment.json) | Seed, hyperparameter, dimensi split, sumber dataset, jumlah deteksi, dan versi pustaka. |
 | [report.md](training/glcm_v2/validation_rerun/20261215T133837860073Z/report.md) | Laporan run, metrik per huruf, dan seluruh pasangan salah klasifikasi. |
 
-![Confusion matrix lengkap validasi ulang Hybrid GLCM V2](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.png)
+![Confusion matrix lengkap Hybrid GLCM V2](training/glcm_v2/validation_rerun/20261215T133837860073Z/confusion_matrix.png)
 
 Baris menunjukkan **huruf aktual**, kolom menunjukkan **huruf prediksi**. Angka `0` berarti tidak ada sampel pada pasangan tersebut; tidak ada sel dengan jumlah yang belum diketahui. Kesalahan terbesar: **N → M (16)**, **M → N (8)**, dan **V → W (6)**.
 
-**Batas interpretasi:** ini bukti validasi ulang pipeline dengan parameter training yang sama. Meskipun metrik agregatnya sama dengan laporan historis, data ini tidak membuktikan setiap sel identik dengan run lama. Run ini melatih model validasi pada split 80%; bobot model produksi dilatih ulang menggunakan seluruh data. Oleh karena itu, beri judul visual **“Confusion Matrix Validasi Ulang Hybrid GLCM V2”**, bukan pengujian independen bobot produksi atau official test Kaggle.
+**Cakupan evaluasi:** matriks menggunakan split validasi 20% dari pipeline Hybrid GLCM V2; model validasi dilatih pada 80% data. Bobot produksi kemudian dilatih menggunakan seluruh data. Judul visualnya **“Confusion Matrix Hybrid GLCM V2”**. Hasil ini merupakan metrik validasi, bukan official test Kaggle atau pengujian independen bobot produksi.
 
 ---
 

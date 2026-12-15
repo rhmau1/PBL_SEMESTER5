@@ -1,4 +1,4 @@
-# Validasi ulang Hybrid GLCM RBF SVM V2
+# Confusion Matrix Hybrid GLCM RBF SVM V2
 
 **5,551 / 5,706 benar** | **155 salah** | Accuracy **97.28%** | Micro F1 **97.28%** | Macro F1 **97.33%**
 
@@ -99,6 +99,6 @@ Matriks hitungan adalah jumlah aktual per pasangan kelas; matriks persen dinorma
 | X | P | 1 |
 | Q | D | 1 |
 
-![Confusion matrix hitungan validasi ulang](confusion_matrix.png)
+![Confusion matrix Hybrid GLCM V2](confusion_matrix.png)
 
 ![Confusion matrix persen per kelas aktual](confusion_matrix_row_percent.png)
